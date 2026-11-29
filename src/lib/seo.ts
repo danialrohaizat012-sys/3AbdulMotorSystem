@@ -18,7 +18,7 @@ export function catalogueSchema(vehicles:Vehicle[]){return {'@context':'https://
   offers:{'@type':'Offer',price:(v.price/100).toFixed(2),priceCurrency:'MYR',availability:availability[v.status]||availability.available,seller:{'@id':SITE+'#business'}}}}))}}
 
 export function businessSchema(settings:BusinessSettings){const sameAs=[settings.tiktokUrl,settings.facebookUrl].map(u=>safeFooterUrl(u)).filter(Boolean);const map=safeFooterUrl(settings.mapsUrl);
- return {'@context':'https://schema.org','@type':'MotorcycleDealer','@id':SITE+'#business','name':'3 Abdul Motor','url':SITE,'logo':SITE+'logo-320.png','image':SITE+'og-image.jpg',
+ return {'@context':'https://schema.org','@type':'MotorcycleDealer','@id':SITE+'#business','name':'3 Abdul Motor','url':SITE,'logo':SITE+'logo-320.png','image':SITE+'og-image-v2.jpg',
   ...(/^[1-9][0-9]{7,14}$/.test(settings.whatsappPhone)?{telephone:'+'+settings.whatsappPhone}:{}),...(sameAs.length?{sameAs}:{}),...(map?{hasMap:map}:{})}}
 
 export function publishCatalogueSeo(vehicles:Vehicle[]){if(vehicles.length)jsonLd('ld-catalogue',catalogueSchema(vehicles.filter(v=>v.status!=='sold')))}
