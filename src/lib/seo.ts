@@ -3,7 +3,7 @@
 import type {Vehicle} from './motor';
 import type {BusinessSettings} from './business';
 import {safeFooterUrl} from './business';
-const SITE='https://3abdulmotor.binalab.my/';
+const SITE='https://3abdulmotor.my/';
 const BASE_TITLE='3 Abdul Motor | Jual Beli Motosikal Baharu & Terpakai, Servis Motor';
 const availability:Record<string,string>={available:'https://schema.org/InStock',reserved:'https://schema.org/LimitedAvailability',sold:'https://schema.org/SoldOut'};
 

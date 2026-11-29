@@ -14,7 +14,7 @@ Inventory and garage use email/password Supabase Auth. Only enabled staff profil
 
 The dedicated Supabase project `jvmqpucsbeddusqrgsyt` is connected. Schema, role policies and private photo storage are installed. The browser uses a publishable key; environment variables can override the defaults. Never use service/secret keys in frontend configuration.
 
-The app is live at https://3abdulmotor.binalab.my/ through GitHub Actions / Pages. The verified application owner account has been provisioned separately from Supabase dashboard membership. Public stock stays empty until staff add and publish real records. Demo records appear only when an admin explicitly selects **Lihat demo**; edits and payments are disabled in demo mode.
+The app is live at https://3abdulmotor.my/ (previously https://3abdulmotor.binalab.my/) through GitHub Actions / Pages. The verified application owner account has been provisioned separately from Supabase dashboard membership. Public stock stays empty until staff add and publish real records. Demo records appear only when an admin explicitly selects **Lihat demo**; edits and payments are disabled in demo mode.
 
 ## Development
 
