@@ -33,7 +33,7 @@ export function VehicleSaleDialog({vehicle,staff,onClose,onDone}:{vehicle:Vehicl
  const owner=staff?.role==='owner';const takeMoney=can(staff,'receive_payments');const buyerLocked=vehicle.paid>0&&!!vehicle.buyer&&!owner;
  const [buyer,setBuyer]=useState(vehicle.buyer||'');const [phone,setPhone]=useState(vehicle.buyerPhone||'');const [price,setPrice]=useState(vehicle.price);
  const [discount,setDiscount]=useState(0);
- const canDiscount=can(staff,'pos_sell');
+ const canDiscount=can(staff,'pos_manage');
  const [choice,setChoice]=useState<PayChoice>(takeMoney?'full':'none');const [deposit,setDeposit]=useState(0);const [method,setMethod]=useState<Method>('cash');
  const [cashAmount,setCashAmount]=useState(0);
  const [more,setMore]=useState(false);const [paidAt,setPaidAt]=useState(localNow());const [note,setNote]=useState('');
