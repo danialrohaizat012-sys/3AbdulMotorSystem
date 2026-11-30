@@ -10,7 +10,7 @@ import type {PreviewEntry,AccountId} from '../lib/accounting-preview';
 
 type Tab='overview'|'transactions'|'expenses'|'accounts'|'reports';
 const tabs=[{id:'overview' as const,label:'Ringkasan',icon:BarChart3},{id:'transactions' as const,label:'Transaksi',icon:ArrowLeftRight},{id:'expenses' as const,label:'Perbelanjaan',icon:Receipt},{id:'accounts' as const,label:'Akaun',icon:Wallet},{id:'reports' as const,label:'Laporan',icon:BookOpen}];
-const navigation=[{href:'#catalogue',label:'Katalog',icon:Bike},{href:'#inventory',label:'Inventori',icon:Package},{href:'#garage',label:'Garage',icon:Wrench},{href:'#accounting',label:'Accounting',icon:BookOpen},{href:'#staff',label:'Akses staf',icon:ShieldCheck}];
+const navigation=[{href:'#catalogue',label:'Katalog',icon:Bike},{href:'#inventory',label:'Inventori',icon:Package},{href:'#pos',label:'POS & Servis',icon:Wrench},{href:'#accounting',label:'Accounting',icon:BookOpen},{href:'#staff',label:'Akses staf',icon:ShieldCheck}];
 const dateLabel=(date:string)=>new Intl.DateTimeFormat('ms-MY',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kuala_Lumpur'}).format(new Date(date+'T00:00:00+08:00'));
 const monthLabel=(month:string)=>new Intl.DateTimeFormat('ms-MY',{month:'long',year:'numeric',timeZone:'Asia/Kuala_Lumpur'}).format(new Date(month+'-01T00:00:00+08:00'));
 

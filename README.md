@@ -175,3 +175,8 @@ Rollout: `supabase/vehicle-parts.sql` selepas `pos-service.sql`. Ujian: `tests/v
 ### Audit 30 November 2026 — pembetulan
 - `supabase/stock-delete-guard.sql` (selepas `staff-delete-inventory.sql`): padam stok kini memerlukan **Inventori: edit** (staf akses baca sahaja tidak boleh padam). Stok yang dipaparkan di katalog memerlukan kebenaran katalog. Stok yang sudah ditempah (ada nama pembeli) hanya boleh dipadam oleh owner. Butang "Padam stok" hanya dipaparkan kepada staf yang dibenarkan.
 - Ujian SQL kini merangkumi `vehicle-sale-discount.sql`, `catalogue-monthly-loan-rate.sql`, `delete-unused-vehicle.sql`, `staff-delete-inventory.sql` (sebelum ini tidak diuji). Ujian baharu: `tests/stock-delete-and-discount.sql`.
+
+### Modul Garaj lama dibuang
+- Halaman **Garaj (lama)** (job board) dibuang daripada app. Semua kerja servis/repair direkod di **POS → Jualan garaj**. Pautan lama `#garage` dibuka terus ke POS → Jualan garaj.
+- Data job lama **tidak dipadam**: bayaran dan baki lama masih dalam Accounting (Hutang pelanggan → Garaj) dan laporan.
+- Akses staf: bahagian "Garaj" kini dilabel **POS sahaja** (staf kaunter/garaj), "Inventori + Garaj" kini **Inventori + POS**. Kebenaran "Tambah & edit job servis" tidak lagi dipaparkan. Tiada SQL perlu dijalankan.
