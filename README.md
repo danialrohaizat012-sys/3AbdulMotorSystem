@@ -59,7 +59,7 @@ The catalogue counter shows **estimated browser visits**, today and cumulative, 
 
 ## Accounting cashbook (12 October 2026)
 
-`#accounting` is the owner-only live cashbook. `#accounting-preview` remains an unauthenticated **synthetic-data preview**, isolated from live financial writes/reads. Both pages are lazy-loaded. No sample balances or bookkeeping records were inserted into production.
+`#accounting` is the owner-only live cashbook. It is lazy-loaded. (The synthetic `#accounting-preview` page was removed.) No sample balances or bookkeeping records were inserted into production.
 
 Owner configures each cash/bank opening balance once, as the balance **before transactions on the chosen starting date**. Earlier movements remain visible in historical reports but are excluded from current account balances. Unconfigured balances display as unknown. Opening balances are locked; signed, reasoned balance adjustments are separate from income. Balances include classified movements through the current Kuala Lumpur day. Transfers change the two account balances without changing business inflow/outflow.
 
