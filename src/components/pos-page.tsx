@@ -20,8 +20,8 @@ import type {PosSale,PosShift,PosMove,ShiftReport} from '@/lib/pos';
 import {PdfWhatsapp} from './pdf-whatsapp';
 import '../pos.css';
 
-type Tab='counter'|'vehicles'|'products'|'sales'|'shift';
-const tabs:{id:Tab;label:string;icon:typeof Package}[]=[{id:'counter',label:'Kaunter',icon:ShoppingCart},{id:'vehicles',label:'Jual motor',icon:Bike},{id:'products',label:'Produk & stok',icon:Package},{id:'sales',label:'Jualan',icon:Receipt},{id:'shift',label:'Tutup kaunter',icon:Wallet}];
+type Tab='counter'|'garage'|'vehicles'|'products'|'sales'|'shift';
+const tabs:{id:Tab;label:string;icon:typeof Package}[]=[{id:'counter',label:'Jual alat ganti',icon:ShoppingCart},{id:'garage',label:'Jualan garaj',icon:Wrench},{id:'vehicles',label:'Jual motor',icon:Bike},{id:'products',label:'Stok alat ganti',icon:Package},{id:'sales',label:'Semua jualan',icon:Receipt},{id:'shift',label:'Tutup kaunter',icon:Wallet}];
 const errorText=(e:unknown)=>e instanceof Error?e.message:'Operasi gagal. Cuba semula.';
 
 /** A ringgit input that keeps the staff's own typing (e.g. "12.") until it parses. */
@@ -29,21 +29,22 @@ function MoneyInput({label,value,onChange,autoFocus=false,placeholder='0.00'}:{l
 
 export function PosPage({staff}:{staff:StaffProfile}){
  const owner=staff.role==='owner';const manager=can(staff,'pos_manage');const seller=can(staff,'pos_sell');
- const [tab,setTab]=useState<Tab>(seller?'counter':'products');
+ // #pos?service=1 (from the old Garage page) opens the garage tab directly.
+ const [tab,setTab]=useState<Tab>(seller?(new URLSearchParams(location.hash.split('?')[1]||'').get('service')==='1'?'garage':'counter'):'products');
  const [products,setProducts]=useState<PosProduct[]>([]);const [loading,setLoading]=useState(true);const [error,setError]=useState('');
  const [shift,setShift]=useState<PosShift|null>(null);
  const [openSale,setOpenSale]=useState<PosSale|null>(null);const [justSold,setJustSold]=useState<number|null>(null);
  const reload=useCallback(async()=>{setLoading(true);try{const [p,s]=await Promise.all([loadProducts(),loadOpenShift()]);setProducts(p);setShift(s);setError('')}catch(e){setError(errorText(e))}finally{setLoading(false)}},[]);
  useEffect(()=>{void reload()},[reload]);
  useEffect(()=>{const id=Number(new URLSearchParams(location.hash.split('?')[1]||'').get('sale'));if(Number.isInteger(id)&&id>0)void loadSale(id).then(setOpenSale).catch(e=>toast.error(errorText(e)))},[]);
- const startService=new URLSearchParams(location.hash.split('?')[1]||'').get('service')==='1';
  const canSellVehicles=seller&&can(staff,'inventory_edit');
  const visibleTabs=tabs.filter(t=>t.id==='vehicles'?canSellVehicles:t.id==='products'||seller||t.id==='sales');
  return <main className="workspace pos-workspace"><Toaster richColors position="top-center"/>
   <div className="pos-top"><div><a className="quiet-link" href={staff.role==='garage'?'#garage':'#inventory'}><ArrowLeft size={16}/>Kembali</a><h1>POS kaunter<span className="yellow-period">.</span></h1><p className="muted">{shift?<>Kaunter dibuka {dateText(shift.openedAt)} · {shift.openerName}</>:'Kaunter akan dibuka secara automatik pada jualan pertama.'}</p></div>
    <nav className="pos-tabs" aria-label="Bahagian POS">{visibleTabs.map(t=><button key={t.id} aria-pressed={tab===t.id} className={tab===t.id?'active':''} onClick={()=>setTab(t.id)}><t.icon size={18}/><span>{t.label}</span></button>)}</nav></div>
   {error&&<div className="error-banner" role="alert"><span>{error}</span><button className="btn subtle" onClick={()=>void reload()}><RefreshCw size={16}/>Cuba semula</button></div>}
-  {tab==='counter'&&seller&&<Counter initialService={startService} products={products} loading={loading} manager={manager} onSold={sale=>{void reload();setJustSold(sale.id);setOpenSale(sale)}} onStale={reload}/>}
+  {tab==='counter'&&seller&&<Counter key="counter" saleType="counter" products={products} loading={loading} manager={manager} onSold={sale=>{void reload();setJustSold(sale.id);setOpenSale(sale)}} onStale={reload}/>}
+  {tab==='garage'&&seller&&<Counter key="garage" saleType="service" products={products} loading={loading} manager={manager} onSold={sale=>{void reload();setJustSold(sale.id);setOpenSale(sale)}} onStale={reload}/>}
   {tab==='vehicles'&&canSellVehicles&&<CounterVehicles staff={staff}/>}
   {tab==='products'&&<Products products={products} loading={loading} manager={manager} onChanged={reload}/>}
   {tab==='sales'&&<Sales onOpen={setOpenSale} showVehicleSales={canAccess(staff,'inventory')}/>}
@@ -92,13 +93,13 @@ function CounterVehicles({staff}:{staff:StaffProfile}){
  </section>;
 }
 
-function Counter({products,loading,manager,onSold,onStale,initialService=false}:{initialService?:boolean;products:PosProduct[];loading:boolean;manager:boolean;onSold:(s:PosSale)=>void;onStale:()=>Promise<void>}){
+function Counter({products,loading,manager,onSold,onStale,saleType}:{saleType:SaleType;products:PosProduct[];loading:boolean;manager:boolean;onSold:(s:PosSale)=>void;onStale:()=>Promise<void>}){
  const [cart,setCart]=useState<CartLine[]>([]);const [query,setQuery]=useState('');const [category,setCategory]=useState('all');
  const [method,setMethod]=useState<PayMethod>('cash');const [tendered,setTendered]=useState<number|null>(null);
  const [split,setSplit]=useState(false);const [splitCash,setSplitCash]=useState<number|null>(null);const [splitMethod,setSplitMethod]=useState<PayMethod>('transfer');
  const [discount,setDiscount]=useState(0);const [customer,setCustomer]=useState(false);const [customerName,setCustomerName]=useState('');const [customerPhone,setCustomerPhone]=useState('');
  const [custom,setCustom]=useState<LineKind|null>(null);const [busy,setBusy]=useState(false);const [error,setError]=useState('');
- const [saleType,setSaleType]=useState<SaleType>(initialService?'service':'counter');const [service,setService]=useState<ServiceInfo>(blankService);const [history,setHistory]=useState<PosSale[]>([]);const [suggest,setSuggest]=useState<PosSale|null>(null);
+ const [service,setService]=useState<ServiceInfo>(blankService);const [history,setHistory]=useState<PosSale[]>([]);const [suggest,setSuggest]=useState<PosSale|null>(null);
  const isService=saleType==='service';const sv=<K extends keyof ServiceInfo>(k:K,v:ServiceInfo[K])=>setService(s=>({...s,[k]:v}));
  // Typing a plate looks up earlier services and fills in the customer and bike when empty.
  const plateKey=service.plate.replace(/[^A-Za-z0-9]/g,'').toUpperCase();
@@ -122,7 +123,7 @@ function Counter({products,loading,manager,onSold,onStale,initialService=false}:
    <div className="pos-grid">{list.map(p=><button key={p.id} className={'pos-product'+(sellable(p)?'':' out')} onClick={()=>add(p)}><span className="pos-product-name">{p.name}</span><span className="pos-product-meta">{p.sku}{p.trackStock?<> · <b className={lowStock(p)?'low':''}>{p.stockQty} {p.unit}</b></>:' · Servis'}</span><strong>{money(p.price)}</strong></button>)}{!list.length&&<p className="muted">Tiada produk sepadan.</p>}</div>}
   </section>
   <section ref={cartRef} className="pos-cart operation-panel" id="pos-cart" aria-label="Troli">
-   <div className="pos-type" role="radiogroup" aria-label="Jenis jualan"><button type="button" role="radio" aria-checked={!isService} className={!isService?'active':''} onClick={()=>{if(!manager&&cart.some(l=>l.productId===null&&l.kind==='labour')){setCart(c=>c.filter(l=>!(l.productId===null&&l.kind==='labour')));toast.warning('Upah kerja hanya untuk servis dan telah dibuang dari troli.')}setSaleType('counter')}}><ShoppingCart size={16}/>Jualan kaunter</button><button type="button" role="radio" aria-checked={isService} className={isService?'active':''} onClick={()=>{setSaleType('service');setCustomer(true)}}><Wrench size={16}/>Servis / repair</button></div>
+   <div className="pos-mode-title">{saleType==='service'?<><Wrench size={18}/><div><b>Jualan garaj</b><small>Servis &amp; repair: plat, alat ganti dan upah kerja</small></div></>:<><ShoppingCart size={18}/><div><b>Jual alat ganti</b><small>Jualan kaunter: alat ganti &amp; aksesori</small></div></>}</div>
    {isService&&<div className="pos-service">
     <div className="form-grid"><Field label="No. plat *"><input required autoCapitalize="characters" maxLength={30} value={service.plate} onChange={e=>sv('plate',e.target.value.toUpperCase())} placeholder="cth. WXY 1234"/></Field><Field label="Motosikal"><input maxLength={100} value={service.bike} onChange={e=>sv('bike',e.target.value)} placeholder="cth. Honda Wave 125"/></Field>
     <Field label="Mekanik"><input maxLength={100} value={service.mechanic} onChange={e=>sv('mechanic',e.target.value)}/></Field><Field label="Odometer (km)"><input inputMode="numeric" value={service.mileage??''} onChange={e=>{const v=e.target.value.replace(/\D/g,'');sv('mileage',v?Math.min(Number(v),10000000):null)}}/></Field></div>
@@ -214,18 +215,22 @@ function Sales({onOpen,showVehicleSales}:{onOpen:(s:PosSale)=>void;showVehicleSa
   setLoading(false);
  },[day,showVehicleSales]);
  useEffect(()=>{void load();return()=>{latestLoad.current++}},[load]);
- const done=sales.filter(s=>s.status==='completed');
+ const [kind,setKind]=useState<'all'|'counter'|'garage'|'motor'>('all');
+ const posKind=(s:PosSale)=>s.saleType==='service'?'garage':'counter';
+ const salesShown=sales.filter(s=>kind==='all'||kind===posKind(s));const motorsShown=kind==='all'||kind==='motor'?vehicleSales:[];
+ const done=salesShown.filter(s=>s.status==='completed');
  const needle=query.trim().toLowerCase();
  const shown=[
-  ...sales.filter(s=>[receiptNo(s.id),s.customerName,s.customerPhone,s.cashierName,s.plate].join(' ').toLowerCase().includes(needle)).map(s=>({kind:'pos' as const,time:s.createdAt,s})),
-  ...vehicleSales.filter(v=>[vehicleId(v.id,v.stockNo??undefined),v.brand,v.model,v.plate,v.buyer,v.buyerPhone].join(' ').toLowerCase().includes(needle)).map(v=>({kind:'motor' as const,time:v.soldAt,v})),
+  ...salesShown.filter(s=>[receiptNo(s.id),s.customerName,s.customerPhone,s.cashierName,s.plate].join(' ').toLowerCase().includes(needle)).map(s=>({kind:'pos' as const,time:s.createdAt,s})),
+  ...motorsShown.filter(v=>[vehicleId(v.id,v.stockNo??undefined),v.brand,v.model,v.plate,v.buyer,v.buyerPhone].join(' ').toLowerCase().includes(needle)).map(v=>({kind:'motor' as const,time:v.soldAt,v})),
  ].sort((a,b)=>new Date(b.time).getTime()-new Date(a.time).getTime());
  function printMotorInvoice(id:number){
   void printRecordFrom(()=>Promise.all([getRecord('vehicles',id),loadPayments('vehicles',id)]),'invoice').catch(e=>toast.error(errorText(e)));
  }
  return <section>
   <div className="filters"><Field label="Tarikh"><input type="date" value={day} max={todayKL()} onChange={e=>e.target.value&&setDay(e.target.value)}/></Field><div className="search"><Search size={18}/><input aria-label="Cari jualan" placeholder="No. stok, no. resit, plat atau pelanggan…" value={query} onChange={e=>setQuery(e.target.value)}/></div><button className="btn subtle" disabled={loading} onClick={()=>void load()}><RefreshCw size={16}/>Muat semula</button></div>
-  <div className="stats pos-stats"><div className="stat"><div><span>Bil. jualan</span><Receipt size={18}/></div><strong>{loading?'—':done.length+vehicleSales.length}</strong></div><div className="stat"><div><span>Jumlah jualan</span><Banknote size={18}/></div><strong>{loading?'—':money(done.reduce((s,x)=>s+x.total,0)+vehicleSales.reduce((s,v)=>s+v.price,0))}</strong></div><div className="stat"><div><span>Dibatalkan</span><X size={18}/></div><strong>{loading?'—':sales.length-done.length}</strong></div></div>
+  <div className="stats pos-stats"><div className="stat"><div><span>Bil. jualan</span><Receipt size={18}/></div><strong>{loading?'—':done.length+motorsShown.length}</strong></div><div className="stat"><div><span>Jumlah jualan</span><Banknote size={18}/></div><strong>{loading?'—':money(done.reduce((s,x)=>s+x.total,0)+motorsShown.reduce((s,v)=>s+v.price,0))}</strong></div><div className="stat"><div><span>Dibatalkan</span><X size={18}/></div><strong>{loading?'—':salesShown.length-done.length}</strong></div></div>
+  <div className="pos-chips" role="group" aria-label="Jenis jualan">{([['all','Semua'],['counter','Alat ganti'],['garage','Garaj'],...(showVehicleSales?[['motor','Motor']]:[])] as [typeof kind,string][]).map(([k,l])=><button key={k} aria-pressed={kind===k} className={kind===k?'active':''} onClick={()=>setKind(k)}>{l}</button>)}</div>
   <form className="operation-panel pos-history-search" onSubmit={searchHistory}><h3><Wrench size={17}/>Sejarah servis motosikal</h3><div className="search"><Search size={18}/><input aria-label="Cari sejarah servis" placeholder="No. plat, telefon atau nama pelanggan…" value={hq} onChange={e=>setHq(e.target.value)}/></div><button className="btn subtle" disabled={searching||hq.trim().length<2}>{searching?'Mencari…':'Cari'}</button>
    {found&&(found.length?<div className="pos-product-list">{found.map(s=><button type="button" key={s.id} className="pos-product-row pos-sale-row" onClick={()=>void loadSale(s.id).then(onOpen).catch(err=>toast.error(errorText(err)))}><div><b>{s.plate} · {s.bike||'—'}</b><small>{dateText(s.createdAt)} · {receiptNo(s.id)}{s.mileage?' · '+s.mileage.toLocaleString('ms-MY')+' km':''}{s.workNotes?' · '+s.workNotes:''}</small></div><div className="pos-row-stock"><span>{s.mechanic||''}</span><strong>{money(s.total)}</strong></div></button>)}</div>:<p className="muted">Tiada rekod servis dijumpai.</p>)}</form>
   {error&&<p className="form-error" role="alert">{error}</p>}

@@ -49,7 +49,7 @@ update public.staff set permissions='{"accounting_view":true}' where display_nam
 set local role authenticated;
 select set_config('request.jwt.claim.sub','f0000000-0000-4000-8000-000000000001',true);
 do $$begin
- if not exists(select 1 from public.accounting_feed_v2(date_trunc('month',now() at time zone 'Asia/Kuala_Lumpur')::date,now()) where source='POS' and category='Bayaran servis' and description='Servis · Honda Wave WXY 1234') then raise exception 'FAIL accounting service label';end if;
+ if not exists(select 1 from public.accounting_feed_v2(date_trunc('month',now() at time zone 'Asia/Kuala_Lumpur')::date,now()) where source in ('POS','Garaj') and category='Bayaran servis' and description='Servis · Honda Wave WXY 1234') then raise exception 'FAIL accounting service label';end if;
 end$$;
 reset role;set local role anon;
 do $$begin begin perform public.pos_service_history('WXY1234');raise exception 'FAIL anon history';exception when insufficient_privilege then null;end;end$$;

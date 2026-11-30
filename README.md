@@ -165,3 +165,9 @@ Rollout: `supabase/vehicle-parts.sql` selepas `pos-service.sql`. Ujian: `tests/v
 - POS: jika jualan sudah direkod tetapi butiran gagal dimuatkan, mesej menyatakan jualan sudah direkod (cuba muat 3 kali). Banner "Pulangkan baki" kini selepas setiap jualan, tidak bergantung pada jam peranti.
 - Inventori → Alat ganti boleh dilihat oleh akaun "Inventori: edit".
 - Butang WhatsApp teks dilabel "Resit ringkas (teks)" supaya berbeza daripada panel invois PDF.
+
+### POS — tab disusun semula & Jualan garaj
+- Tab POS: **Jual alat ganti** (jualan kaunter) · **Jualan garaj** (servis/repair: plat, mekanik, alat ganti + upah) · **Jual motor** · **Stok alat ganti** · **Semua jualan** · **Tutup kaunter**.
+- Jualan garaj mengeluarkan **Invois Servis** A4 (cetak / PDF ke WhatsApp) dan dikira dalam laci tunai yang sama.
+- **Semua jualan** ada penapis: Semua / Alat ganti / Garaj / Motor.
+- `supabase/garage-sales-accounting.sql` (selepas `vehicle-buyer-guard.sql`): jualan garaj dalam Akaun kini bersumber **Garaj** (rujukan `POS-xxxx`, boleh klik ke jualan); jualan kaunter kekal **POS**. Ujian: `tests/garage-sales-accounting.sql`.

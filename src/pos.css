@@ -96,3 +96,5 @@
 .pdf-steps li{display:flex;flex-direction:column;gap:6px}.pdf-steps li>span{font-weight:700}
 .pdf-steps small{color:#aeb3bb;font-size:12px}
 .pdf-steps .action-row{margin:0}
+.pos-mode-title{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:#24282d;border:1px solid #393e45}
+.pos-mode-title>svg{color:#ffd21c;flex:none}.pos-mode-title div{display:flex;flex-direction:column}.pos-mode-title small{color:#aeb3bb;font-size:12px}
