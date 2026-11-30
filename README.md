@@ -180,3 +180,7 @@ Rollout: `supabase/vehicle-parts.sql` selepas `pos-service.sql`. Ujian: `tests/v
 - Halaman **Garaj (lama)** (job board) dibuang daripada app. Semua kerja servis/repair direkod di **POS → Jualan garaj**. Pautan lama `#garage` dibuka terus ke POS → Jualan garaj.
 - Data job lama **tidak dipadam**: bayaran dan baki lama masih dalam Accounting (Hutang pelanggan → Garaj) dan laporan.
 - Akses staf: bahagian "Garaj" kini dilabel **POS sahaja** (staf kaunter/garaj), "Inventori + Garaj" kini **Inventori + POS**. Kebenaran "Tambah & edit job servis" tidak lagi dipaparkan. Tiada SQL perlu dijalankan.
+
+### Audit 1 Disember 2026
+- `supabase/vehicle-discount-manager.sql` (selepas `stock-delete-guard.sql`): diskaun motosikal kini memerlukan **POS: urus produk, stok, harga & diskaun** atau owner — sama seperti diskaun POS. Staf kaunter biasa tidak lagi melihat medan diskaun motor.
+- Ringkasan owner: "Kutipan garaj (lama)" dan "Baki garaj (lama)" hanya dipaparkan jika ada nilai.
