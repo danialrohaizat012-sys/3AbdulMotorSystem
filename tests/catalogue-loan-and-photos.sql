@@ -7,7 +7,7 @@ insert into storage.objects(bucket_id,name) select 'vehicle-photos','uat-photo-'
 set local role authenticated;
 select set_config('request.jwt.claim.sub','e0000000-0000-4000-8000-000000000002',true);
 do $$declare v bigint;begin
- if (select loan_rate_bp from public.business_settings where id=1) is not null then raise exception 'FAIL calculator visible before owner sets a rate';end if;
+ if (select loan_rate_bp from public.business_settings where id=1)<>999.6 then raise exception 'FAIL default monthly rate';end if;
  begin update public.business_settings set loan_rate_bp=550 where id=1;raise exception 'FAIL staff changed loan rate';exception when raise_exception then if SQLERRM like 'FAIL%' then raise;end if;end;
  update public.business_settings set whatsapp_template='Hi {model}' where id=1;
  insert into public.vehicles(brand,model,year,price,published,photos) values('UAT PHOTOS','Ten',2024,100000,false,(select array_agg('uat-photo-'||g||'.jpg' order by g) from generate_series(1,10) g)) returning id into v;
@@ -17,7 +17,7 @@ end$$;
 select set_config('request.jwt.claim.sub','e0000000-0000-4000-8000-000000000001',true);
 do $$begin
  update public.business_settings set loan_rate_bp=550,loan_down_pct=20,loan_max_months=48 where id=1;
- if (select row(loan_rate_bp,loan_down_pct,loan_max_months) from public.business_settings where id=1)<>row(550,20,48) then raise exception 'FAIL owner loan settings';end if;
+ if (select row(loan_rate_bp,loan_down_pct,loan_max_months) from public.business_settings where id=1)<>row(550::numeric,20,48) then raise exception 'FAIL owner loan settings';end if;
  begin update public.business_settings set loan_max_months=50 where id=1;raise exception 'FAIL invalid tenure';exception when check_violation then null;end;
  begin update public.business_settings set loan_rate_bp=5000 where id=1;raise exception 'FAIL invalid rate';exception when check_violation then null;end;
 end$$;

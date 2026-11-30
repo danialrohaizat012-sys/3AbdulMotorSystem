@@ -171,3 +171,7 @@ Rollout: `supabase/vehicle-parts.sql` selepas `pos-service.sql`. Ujian: `tests/v
 - Jualan garaj mengeluarkan **Invois Servis** A4 (cetak / PDF ke WhatsApp) dan dikira dalam laci tunai yang sama.
 - **Semua jualan** ada penapis: Semua / Alat ganti / Garaj / Motor.
 - `supabase/garage-sales-accounting.sql` (selepas `vehicle-buyer-guard.sql`): jualan garaj dalam Akaun kini bersumber **Garaj** (rujukan `POS-xxxx`, boleh klik ke jualan); jualan kaunter kekal **POS**. Ujian: `tests/garage-sales-accounting.sql`.
+
+### Audit 30 November 2026 — pembetulan
+- `supabase/stock-delete-guard.sql` (selepas `staff-delete-inventory.sql`): padam stok kini memerlukan **Inventori: edit** (staf akses baca sahaja tidak boleh padam). Stok yang dipaparkan di katalog memerlukan kebenaran katalog. Stok yang sudah ditempah (ada nama pembeli) hanya boleh dipadam oleh owner. Butang "Padam stok" hanya dipaparkan kepada staf yang dibenarkan.
+- Ujian SQL kini merangkumi `vehicle-sale-discount.sql`, `catalogue-monthly-loan-rate.sql`, `delete-unused-vehicle.sql`, `staff-delete-inventory.sql` (sebelum ini tidak diuji). Ujian baharu: `tests/stock-delete-and-discount.sql`.
