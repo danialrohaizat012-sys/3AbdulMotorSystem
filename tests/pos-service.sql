@@ -1,4 +1,4 @@
--- POS service (repair) sales: plate required, labour by any seller, parts deduct stock, history search. Rolls back.
+-- POS service (repair) sales: optional plate, labour by any seller, parts deduct stock, history search. Rolls back.
 begin;
 insert into auth.users(id) values('f0000000-0000-4000-8000-000000000001'),('f0000000-0000-4000-8000-000000000002');
 insert into public.staff(id,display_name,role,permissions) values('f0000000-0000-4000-8000-000000000001','Svc manager','inventory','{"pos_sell":true,"pos_manage":true}'),
@@ -13,7 +13,6 @@ do $$declare a bigint;begin
 end$$;
 select set_config('request.jwt.claim.sub','f0000000-0000-4000-8000-000000000002',true);
 do $$declare a bigint:=(select v from svc_t where k='oil');s bigint;h int;begin
- begin perform public.pos_checkout(gen_random_uuid(),jsonb_build_object('sale_type','service','plate','  ','lines',jsonb_build_array(jsonb_build_object('product_id',a,'qty',1,'unit_price',3500)),'payments','[{"method":"cash","amount":3500}]'::jsonb));raise exception 'FAIL service without plate';exception when raise_exception then if SQLERRM like 'FAIL%' then raise;end if;end;
  s:=public.pos_checkout(gen_random_uuid(),jsonb_build_object('sale_type','service','plate','wxy 1234','bike','Honda Wave','mileage',23000,'mechanic','Abu','work_notes','Tukar minyak, laras brek','customer_name','Siti','customer_phone','0123456789',
   'lines',jsonb_build_array(jsonb_build_object('product_id',a,'qty',2,'unit_price',3500),jsonb_build_object('name','Upah servis','kind','labour','qty',1,'unit_price',2500)),'payments','[{"method":"transfer","amount":9500}]'::jsonb));
  set constraints public.pos_sales_complete immediate;set constraints public.pos_sales_complete deferred;
@@ -29,6 +28,8 @@ do $$declare a bigint:=(select v from svc_t where k='oil');s bigint;h int;begin
  select count(*) into h from public.pos_service_history('wxy1234');if h<>1 then raise exception 'FAIL history plate';end if;
  select count(*) into h from public.pos_service_history('012-345 6789');if h<>1 then raise exception 'FAIL history phone';end if;
  select count(*) into h from public.pos_service_history('siti');if h<>1 then raise exception 'FAIL history name';end if;
+ s:=public.pos_checkout(gen_random_uuid(),jsonb_build_object('sale_type','service','lines',jsonb_build_array(jsonb_build_object('name','Upah tanpa plat','kind','labour','qty',1,'unit_price',100)),'payments','[{"method":"cash","amount":100}]'::jsonb));
+ if not exists(select 1 from public.pos_sales where id=s and plate='' and bike='') then raise exception 'FAIL optional vehicle details';end if;
 end$$;
 -- Weighted average cost: 3 left at RM20 + 5 received at RM30 -> RM26.25.
 select set_config('request.jwt.claim.sub','f0000000-0000-4000-8000-000000000001',true);

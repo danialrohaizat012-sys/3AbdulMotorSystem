@@ -45,7 +45,6 @@ export type CheckoutInput={discount:number;customerName:string;customerPhone:str
 export function buildCheckout(cart:CartLine[],input:CheckoutInput){
  if(!cart.length)throw Error('Troli masih kosong.');
  const service=input.saleType==='service'?input.service??blankService:null;
- if(service&&!service.plate.trim())throw Error('Isi nombor plat motosikal untuk servis.');
  const {total,discount}=cartTotals(cart,input.discount);if(total<=0)throw Error('Jumlah jualan mesti lebih daripada RM0.');
  let tenders:Tender[];
  if(input.split){const cash=Math.round(input.splitCash);if(!(cash>0&&cash<total))throw Error('Masukkan bahagian tunai yang kurang daripada jumlah.');if(input.splitMethod==='cash')throw Error('Pilih kaedah kedua selain tunai.');tenders=[{method:'cash',amount:cash},{method:input.splitMethod,amount:total-cash}]}
