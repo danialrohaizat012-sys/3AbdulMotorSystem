@@ -95,5 +95,5 @@ export function buildPosInvoice(sale:PosLike,profile:InvoiceProfile,now:Date=new
   subject:service?{title:'Butiran servis',lines:[[sale.bike,sale.plate].filter(Boolean).join(' · '),sale.mileage?'Odometer: '+sale.mileage.toLocaleString('ms-MY')+' km':'','Mekanik: '+(clean(sale.mechanic)||'—'),'Juruwang: '+clean(sale.cashierName)].filter(Boolean)}
    :{title:'Butiran jualan',lines:['Jualan kaunter','Juruwang: '+clean(sale.cashierName)]},
   items,totals,payments:(sale.payments||[]).slice().sort((a,b)=>a.id-b.id).map(p=>({reference:'PAY-'+String(p.id).padStart(4,'0'),date:dateText(p.createdAt),method:(p.amount<0?'Refund · ':'')+(methodName[p.method]||p.method),receiver:clean(p.receiverName),note:clean(p.note)||(p.amount<0?'Refund':service?'Bayaran servis':'Jualan kaunter'),amount:p.amount})),
-  notes,bank:null,signatures:service?['Mekanik','Diterima oleh pelanggan']:['Juruwang','Pelanggan']};
+  notes,bank:null,signatures:service?[]:['Juruwang','Pelanggan']};
 }
