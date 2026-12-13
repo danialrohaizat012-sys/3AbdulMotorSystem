@@ -19,17 +19,17 @@ async function decorate(rows:Record<string,unknown>[]){const mapped=rows.map(map
 export async function loadRecords(kind:string,force=false):Promise<(Vehicle|Job)[]>{if(!['catalogue','vehicles','jobs'].includes(kind))throw Error('Rekod tidak sah.');if(force)recordCache.clear();const result=await recordCache.get(kind,async()=>{const rows:Record<string,unknown>[]=[];for(let offset=0;;offset+=250){let query=client().from(kind).select('*').order('id',{ascending:false}).range(offset,offset+249);if(kind==='jobs')query=query.neq('status','collected');const {data,error}=await query;if(error)throw Error('Rekod gagal dimuatkan. Cuba semula.');rows.push(...data);if(data.length<250)break;}return decorate(rows)});return result.map(r=>({...r}))}
 export type VehicleSaleRow={
  id:number;stockNo:number|null;brand:string;model:string;plate:string;
- buyer:string;buyerPhone:string;price:number;soldAt:string;
+ buyer:string;buyerPhone:string;price:number;soldAt:string;saleSeller:string|null;
 };
 export async function loadVehicleSales(from:Date,to:Date):Promise<VehicleSaleRow[]>{
  const sales:VehicleSaleRow[]=[];
  for(let offset=0;;offset+=250){
   const {data,error}=await client().from('vehicles')
-   .select('id,stock_no,brand,model,plate,buyer,buyer_phone,price,sold_at')
+   .select('id,stock_no,brand,model,plate,buyer,buyer_phone,price,sold_at,sale_seller')
    .eq('status','sold').gte('sold_at',from.toISOString()).lt('sold_at',to.toISOString())
    .order('sold_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+249);
   if(error)throw Error('Rekod jualan motosikal gagal dimuatkan.');
-  sales.push(...data.map(row=>({id:row.id,stockNo:row.stock_no,brand:row.brand,model:row.model,plate:row.plate,buyer:row.buyer,buyerPhone:row.buyer_phone,price:row.price,soldAt:row.sold_at})));
+  sales.push(...data.map(row=>({id:row.id,stockNo:row.stock_no,brand:row.brand,model:row.model,plate:row.plate,buyer:row.buyer,buyerPhone:row.buyer_phone,price:row.price,soldAt:row.sold_at,saleSeller:row.sale_seller})));
   if(data.length<250)return sales;
  }
 }
@@ -63,15 +63,16 @@ export function normalizeBrand(name:string){return name.trim().replace(/\s+/g,' 
 export async function loadBrands(force=false){if(force)brandsCache.clear();return brandsCache.get('brands',async()=>{const {data,error}=await client().from('vehicle_brands').select('name').order('name');if(error)throw Error('Senarai jenama gagal dimuatkan. Cuba semula.');return data.map(b=>b.name as string)})}
 export async function addBrand(name:string){const value=normalizeBrand(name);if(value.length<2||value.length>80)throw Error('Nama jenama mesti 2–80 aksara.');const {error}=await client().from('vehicle_brands').upsert({name:value},{onConflict:'name',ignoreDuplicates:true});if(error)throw Error(errorMessage(error));brandsCache.clear();return value}
 
-export type SaleInput={buyer:string;buyerPhone:string;price:number;discount?:number;amount:number;method:'cash'|'transfer'|'card'|'split';cashAmount?:number;paidAt:string;note:string};
+export type SaleInput={seller?:string;buyer:string;buyerPhone:string;price:number;discount?:number;amount:number;method:'cash'|'transfer'|'card'|'split';cashAmount?:number;paidAt:string;note:string};
 export type SaleResult={status:string;paid:number;price:number;balance:number;paymentId:number|null;transferPaymentId?:number|null};
 /** One-step sale. Uses the atomic sell_vehicle RPC; until that migration is applied, falls back to the
  * same existing steps (save buyer → record payment → mark Sold), each still guarded by the database. */
 export async function sellVehicle(v:Vehicle,input:SaleInput,requestId:string):Promise<SaleResult>{
- const payload={buyer:input.buyer,buyer_phone:input.buyerPhone,price:input.price,discount:input.discount,amount:input.amount,method:input.method,cash_amount:input.cashAmount,paid_at:input.paidAt,note:input.note};
+ const payload={seller:input.seller,buyer:input.buyer,buyer_phone:input.buyerPhone,price:input.price,discount:input.discount,amount:input.amount,method:input.method,cash_amount:input.cashAmount,paid_at:input.paidAt,note:input.note};
  const {data,error}=await client().rpc('sell_vehicle',{p_vehicle:v.id,p_version:v.version??0,p_request:requestId,p_data:payload});
  if(!error){recordCache.clear();window.dispatchEvent(new Event('3am-operations-changed'));return {status:data.status,paid:data.paid,price:data.price,balance:data.balance,paymentId:data.payment_id,transferPaymentId:data.transfer_payment_id}}
  if(error.code!=='PGRST202'&&error.code!=='42883')throw Error(errorMessage(error));
+ if(input.seller)throw Error('Rekod seller memerlukan kemas kini pangkalan data.');
  if(input.discount)throw Error('Diskaun jualan memerlukan kemas kini pangkalan data.');
  if(input.method==='split')throw Error('Bayaran Tunai + Transfer memerlukan kemas kini pangkalan data.');
  let fresh=await saveRecord('vehicles',{...v,buyer:input.buyer.trim(),buyerPhone:input.buyerPhone.trim(),price:input.price,status:'reserved'},true) as Vehicle;
