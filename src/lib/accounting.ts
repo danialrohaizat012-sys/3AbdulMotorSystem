@@ -35,3 +35,33 @@ export async function uploadReceipt(key:string,file:File){const staff=await getS
  const {error}=await client().storage.from('accounting-receipts').upload(path,blob,{upsert:false,contentType:blob.type,cacheControl:'3600'});if(error)throw Error('Resit gagal dimuat naik. Cuba semula.');
  const {error:attachError}=await client().from('accounting_receipts').insert({source_key:key,storage_path:path,original_name:file.name.slice(0,180)||'Resit',created_by:staff.id});if(attachError){const {data:attached}=await client().from('accounting_receipts').select('id').eq('storage_path',path).maybeSingle();if(!attached){await client().storage.from('accounting-receipts').remove([path]);throw Error('Resit belum dapat dilampirkan. Transaksi asal kekal. Cuba lampir semula.')}}cache.clear();window.dispatchEvent(new Event('3am-operations-changed'))}
 export async function openReceipt(path:string){const {data,error}=await client().storage.from('accounting-receipts').createSignedUrl(path,120);if(error)throw Error('Resit tidak dapat dibuka.');return data.signedUrl}
+
+export type ReceiptDraft={id:string;storage_path:string;original_name:string;created_at:string};
+export async function loadReceiptInbox(){
+ const {data,error}=await client().from('accounting_receipt_inbox').select('id,storage_path,original_name,created_at').order('created_at',{ascending:false});
+ if(error)throw Error('Senarai resit belum dapat dimuatkan.');
+ return data as ReceiptDraft[];
+}
+export async function captureReceipt(file:File){
+ const staff=await getStaff();
+ if(staff?.role!=='owner')throw Error('Akses owner diperlukan.');
+ const blob=await preparePhoto(file);
+ const id=crypto.randomUUID();
+ const path=staff.id+'/'+id+(blob.type==='image/webp'?'.webp':'.jpg');
+ const {error}=await client().storage.from('accounting-receipts').upload(path,blob,{contentType:blob.type});
+ if(error)throw Error('Gambar resit gagal dimuat naik. Cuba semula.');
+ const {error:saveError}=await client().from('accounting_receipt_inbox').insert({id,storage_path:path,original_name:file.name.slice(0,180)||'Resit'});
+ if(saveError){
+  const {data}=await client().from('accounting_receipt_inbox').select('id').eq('id',id).maybeSingle();
+  if(!data){
+   await client().storage.from('accounting-receipts').remove([path]);
+   throw Error('Gambar resit belum dapat disimpan. Cuba semula.');
+  }
+ }
+}
+export async function postReceiptDraft(id:string,input:EntryInput){
+ const {error}=await client().rpc('accounting_post_receipt',{p_id:id,p_data:input});
+ if(error)throw Error(message(error));
+ cache.clear();
+ window.dispatchEvent(new Event('3am-operations-changed'));
+}
