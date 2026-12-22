@@ -1,5 +1,6 @@
+import './owner-board.css';
 import {useEffect,useState} from 'react';
-import {Bike,Camera,Package,Receipt,RefreshCw,Wallet,Wrench,Expand,Plus} from 'lucide-react';
+import {Search,TrendingUp,Camera,Bike,Package,Receipt,RefreshCw,Wallet,Wrench,Expand,Plus} from 'lucide-react';
 import {loadOverview} from '../lib/records';
 import {captureReceipt,loadReceiptInbox} from '../lib/accounting';
 import {supabase} from '../lib/supabase';
@@ -7,7 +8,7 @@ import {money} from '../lib/motor';
 
 const localDate=new Intl.DateTimeFormat('ms-MY',{dateStyle:'full',timeZone:'Asia/Kuala_Lumpur'});
 const dayKey=(value:Date)=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kuala_Lumpur'}).format(value);
-const timeLabel=new Intl.DateTimeFormat('ms-MY',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Kuala_Lumpur'});
+const timeLabel=new Intl.DateTimeFormat('ms-MY',{hourCycle:'h23',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kuala_Lumpur'});
 
 async function availableStock(){
  if(!supabase)throw Error('Sistem belum tersedia.');
@@ -44,7 +45,7 @@ export function OwnerDashboard({name}:{name:string}){
  useEffect(()=>{
   let current=true;
   const today=new Date(day+'T00:00:00+08:00');
-  const start=today;
+  const start=new Date(+today-6*86400000);
   const end=new Date(today.getTime()+86400000);
   setReport(null);
   void Promise.allSettled([loadOverview(),availableStock(),loadReceiptInbox(),loadDashboardSales(start,end)]).then(([overview,stock,receipts,pos])=>{
@@ -62,12 +63,6 @@ export function OwnerDashboard({name}:{name:string}){
  const monthly=active?.overview;
  const services=active?.pos?.filter(s=>s.sale_type==='service'&&dayKey(new Date(s.created_at))===day);
  const outstanding=monthly&&monthly.vehicleOutstanding+monthly.serviceOutstanding;
- const metrics=[
-  {label:'Stok tersedia',value:active?.stock,href:'#inventory'},
-  {label:'Motor terjual bulan ini',value:monthly?.soldCount,href:'#pos?tab=sales'},
-  {label:'Servis hari ini',value:services?.length,href:'#pos?service=1'},
-  {label:'Kutipan motor bulan ini',value:monthly?money(monthly.vehicleReceipts):undefined,href:'#accounting'},
- ];
  async function toggleFullscreen(){
   setFullscreenError(false);
   try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{setFullscreenError(true)}
@@ -76,41 +71,53 @@ export function OwnerDashboard({name}:{name:string}){
   setCapturing(true);setCaptureError('');
   try{const receipt=await captureReceipt(file);location.hash='#accounting?tab=expenses&receipt='+encodeURIComponent(receipt.id)}catch(e){setCaptureError(e instanceof Error?e.message:'Gagal menyimpan gambar resit.')}finally{setCapturing(false)}
  }
- return <main className="simple-dashboard">
-  <header className="simple-header"><div><h1>Selamat datang, {name}</h1><p>{localDate.format(now)} · {timeLabel.format(now)}</p></div><div className="action-row"><button className="btn subtle" onClick={()=>setRevision(n=>n+1)} disabled={!active}><RefreshCw size={16}/>Muat semula</button>{typeof document.documentElement.requestFullscreen==='function'&&<button className="btn subtle" onClick={()=>void toggleFullscreen()}><Expand size={16}/>Skrin penuh</button>}</div></header>
-  {fullscreenError&&<p className="form-note" role="status">Mod skrin penuh tidak tersedia.</p>}
-  <section aria-label="Tindakan pantas" className="simple-actions">
-   <a className="simple-action first" href="#inventory?add=1"><Plus size={30}/><span><b>Tambah motor</b><small>Stok baharu</small></span></a>
-   <a className="simple-action" href="#pos?tab=vehicles"><Bike size={30}/><span><b>Jual motor</b><small>Pilih stok</small></span></a>
-   <a className="simple-action" href="#pos?service=1"><Wrench size={30}/><span><b>Jualan garaj</b><small>Servis & upah</small></span></a>
-   <label className="simple-action"><Camera size={30}/><span><b>{capturing?'Menyimpan…':'Ambil gambar resit'}</b><small>Rekod belanja</small></span><input className="sr-only" type="file" accept="image/*" capture="environment" aria-label="Ambil gambar resit" disabled={capturing} onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void capture(f)}}/></label>
-   <a className="simple-action" href="#accounting?tab=investors&add=1"><Wallet size={30}/><span><b>Tambah modal</b><small>Rekod pemodal</small></span></a>
-  </section>
-  {captureError&&<p role="alert" className="form-error">{captureError}</p>}
-  <section aria-label="Ringkasan kedai">
-   <h2>Ringkasan kedai</h2>
-   {!active&&<p className="form-note" role="status">Memuatkan ringkasan…</p>}
-   {active&&Object.values(active).includes(null)&&<p className="form-note" role="status">Sebahagian data belum dapat dimuatkan. Cuba muat semula.</p>}
-   <div className="simple-stats">{metrics.map(m=><a className="simple-stat" key={m.label} href={m.href}><span>{m.label}</span><strong>{m.value??'—'}</strong></a>)}</div>
-  </section>
-  <div className="simple-dash-middle">
-   <section className="simple-panel"><h2>Perlu perhatian</h2>
-    <a className="simple-dash-row" href="#accounting?tab=debts"><span>Baki pelanggan belum diterima</span><strong>{typeof outstanding==='number'?money(outstanding):'—'}</strong></a>
-    <a className="simple-dash-row" href="#accounting?tab=expenses"><span>Resit belum dicatat</span><strong>{active?.receipts??'—'}</strong></a>
-    <a className="simple-dash-row" href="#accounting?tab=investors"><span>Rekod pemodal</span><strong className="text-yellow-300">Semak</strong></a>
+ const [period,setPeriod]=useState(0);
+ const [query,setQuery]=useState('');
+ const points=Array.from({length:7},(_,i)=>{
+  const date=new Date(+new Date(day+'T00:00:00+08:00')-(6-i)*86400000);
+  const rows=active?.pos?.filter(s=>dayKey(new Date(s.created_at))===dayKey(date))||[];
+  return {date,total:rows.reduce((n,r)=>n+r.total,0),count:rows.length};
+ });
+ const week=points.reduce((a,b)=>({total:a.total+b.total,count:a.count+b.count}),{total:0,count:0});
+ const chosen=[points[6],points[5],week][period];
+ const peak=Math.max(1,...points.map(p=>p.total));
+ const rows=active?.pos?.filter(s=>[s.plate,s.bike,'#'+s.id].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
+ const hour=Number(timeLabel.format(now).slice(0,2));
+ const metrics=[
+  ['Stok tersedia',active?.stock,Package,'#inventory','#66dbe3'],
+  ['Motor terjual · bulan ini',monthly?.soldCount,Bike,'#pos?tab=sales','#b69aff'],
+  ['Servis hari ini',services?.length,Wrench,'#pos?service=1','#6ee2ae'],
+  ['Resit belum dicatat',active?.receipts,Receipt,'#accounting?tab=expenses','#f6bf68']
+ ] as const;
+ return <main className="am-board">
+  <header><div><small>{localDate.format(now)} · {timeLabel.format(now)}</small><h1>Selamat {hour<12?'pagi':hour<15?'tengah hari':hour<19?'petang':'malam'}, {name}</h1></div>
+   <div className="am-tools"><button aria-label="Muat semula" title="Muat semula" disabled={!active} onClick={()=>{setNow(new Date());setRevision(n=>n+1)}}><RefreshCw size={18}/></button>
+   {document.fullscreenEnabled&&<button aria-label="Skrin penuh" title="Skrin penuh" onClick={toggleFullscreen}><Expand size={18}/></button>}
+   <a className="gold" href="#inventory?add=1"><Plus size={18}/>Tambah motor</a></div>
+  </header>
+  {fullscreenError&&<p role="alert">Skrin penuh tidak tersedia.</p>}
+  {!active?<p role="status">Memuatkan ringkasan…</p>:Object.values(active).includes(null)&&<p role="alert">Sebahagian data belum tersedia. Cuba muat semula.</p>}
+  <div className="am-kpis">{metrics.map(([title,value,Icon,href,color])=><a key={title} href={href} style={{'--accent':color} as React.CSSProperties}><Icon/><div><strong>{value??'—'}</strong><small>{title}</small></div></a>)}</div>
+  <div className="am-grid"><div>
+   <section className="am-chart"><h2><TrendingUp/>Jualan POS & garaj</h2>
+    <div className="am-sum"><div><strong>{active?.pos?money(chosen.total):'—'}</strong><small>{active?.pos?chosen.count+' transaksi':''}</small></div><div>{['Hari ini','Semalam','7 hari'].map((title,i)=><button key={title} aria-pressed={i===period} onClick={()=>setPeriod(i)}>{title}</button>)}</div></div>
+    {active?.pos&&<div className="am-bars" aria-label="Jualan POS dan garaj tujuh hari terakhir">{points.map(({date,total},i)=><div key={+date} title={money(total)} aria-label={localDate.format(date)+' '+money(total)}><small>{total>=100000?(total/100000).toFixed(1)+'k':Number((total/100).toFixed(2))}</small><i style={{height:Math.max(2,total/peak*115)}}/><small>{date.toLocaleDateString('ms-MY',{weekday:'short',timeZone:'Asia/Kuala_Lumpur'})}</small></div>)}</div>}
    </section>
-   <section className="simple-panel"><h2>Kutipan bulan ini</h2>
-    {[
-     ['Bayaran motor',monthly?.vehicleReceipts],
-     ['POS & Garaj',monthly?.posReceipts],
-     ['Servis lama',monthly?.serviceReceipts],
-    ].map(([label,value])=><div className="simple-dash-row" key={label}><span>{label}</span><strong>{typeof value==='number'?money(value):'—'}</strong></div>)}
-    <a className="simple-dash-row" href="#accounting?tab=transactions"><span>Lihat transaksi</span><strong className="text-yellow-300">Buka akaun</strong></a>
+   <section><h2><Wallet/>Kewangan kedai</h2>
+   {([['Kutipan motor bulan ini',monthly?.vehicleReceipts,'transactions'],['Kutipan POS & garaj bulan ini',monthly?.posReceipts,'transactions'],['Untung kasar motor bulan ini',monthly?.grossProfit,'reports'],['Baki pelanggan',outstanding,'debts']] as const).map(([title,val,tab])=><a key={title} className="am-row" href={'#accounting?tab='+tab}><span>{title}</span><b>{typeof val==='number'?money(val):'—'}</b></a>)}</section>
+  </div><div>
+   <section><h2>Tindakan pantas</h2><div className="am-quick">
+    <a href="#pos?tab=vehicles"><Bike/>Jual motor</a><a href="#pos?service=1"><Wrench/>Jualan garaj</a>
+    <label><Camera/>{capturing?'Menyimpan…':'Ambil gambar resit'}<input className="sr-only" type="file" accept="image/*" capture="environment" disabled={capturing} onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void capture(f)}}/></label>
+    <a href="#accounting?tab=investors&add=1"><Wallet/>Tambah modal</a></div>
+    {captureError&&<p role="alert">{captureError}</p>}
+    <a className="am-row" href="#accounting?tab=investors">Rekod pemodal <span>Semak →</span></a>
    </section>
-  </div>
-  <details className="simple-advanced"><summary>Laporan operasi</summary><div className="simple-dash-middle" style={{marginTop:0}}>
-   <section className="simple-panel"><h2>Jualan motosikal bulan ini</h2><div className="simple-dash-row"><span>Nilai jualan motor</span><strong>{monthly?money(monthly.sales):'—'}</strong></div><div className="simple-dash-row"><span>Untung kasar motor (sebelum overhead)</span><strong>{monthly?money(monthly.grossProfit):'—'}</strong></div></section>
-   <section className="simple-panel"><h2>Servis hari ini</h2>{services?.length?services.slice(0,5).map(s=><a className="simple-dash-row" key={s.id} href={'#pos?sale='+s.id}><span>{[s.plate,s.bike].filter(Boolean).join(' · ')||'Servis #'+s.id}</span><strong>{money(s.total)}</strong></a>):<p className="form-note">{services?'Tiada servis direkod hari ini.':'—'}</p>}<a className="btn subtle" href="#pos?tab=sales"><Receipt size={16}/>Rekod jualan</a></section>
-  </div></details>
+   <section><h2>Jualan POS terkini<a href="#pos?tab=sales">Lihat semua</a></h2>
+    <label className="am-find"><Search size={17}/><input type="search" placeholder="Cari plat, motor atau ID · 7 hari" aria-label="Cari jualan POS 7 hari" value={query} onChange={e=>setQuery(e.target.value)}/></label>
+    <div className="am-feed">{rows?.map(s=><a className="am-row" href={'#pos?sale='+s.id} key={s.id}><span>{s.plate||s.bike||'Jualan #'+s.id}<small>{s.sale_type==='service'?'Garaj':'Kaunter'} · {new Date(s.created_at).toLocaleString('ms-MY',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kuala_Lumpur'})}</small></span><b>{money(s.total)}</b></a>)}
+    {rows&&!rows.length&&<p>{query?'Tiada jualan sepadan.':'Tiada jualan POS dalam tujuh hari ini.'}</p>}</div>
+   </section>
+  </div></div>
  </main>;
 }
