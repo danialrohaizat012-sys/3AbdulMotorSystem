@@ -1,7 +1,7 @@
 import './owner-board.css';
 import {useEffect,useState} from 'react';
 import {Search,TrendingUp,Camera,Bike,Package,Receipt,RefreshCw,Wallet,Wrench,Expand,Plus} from 'lucide-react';
-import {loadOverview} from '../lib/records';
+import {loadOverview,loadVehicleSales} from '../lib/records';
 import {captureReceipt,loadReceiptInbox} from '../lib/accounting';
 import {supabase} from '../lib/supabase';
 import {money} from '../lib/motor';
@@ -32,9 +32,11 @@ async function loadDashboardSales(start:Date,end:Date){
 
 export function OwnerDashboard({name}:{name:string}){
  const [revision,setRevision]=useState(0);
- const [report,setReport]=useState<{day:string;overview:Awaited<ReturnType<typeof loadOverview>>|null;stock:number|null;receipts:number|null;pos:Awaited<ReturnType<typeof loadDashboardSales>>|null}|null>(null);
+ const [selected,pickMonth]=useState('');
+ const [report,setReport]=useState<{day:string;month:string;motors:Awaited<ReturnType<typeof loadVehicleSales>>|null;overview:Awaited<ReturnType<typeof loadOverview>>|null;stock:number|null;receipts:number|null;pos:Awaited<ReturnType<typeof loadDashboardSales>>|null}|null>(null);
  const [now,setNow]=useState(()=>new Date());
  const day=dayKey(now);
+ const month=selected||day.slice(0,7);
  const [fullscreenError,setFullscreenError]=useState(false);
  const [capturing,setCapturing]=useState(false);const [captureError,setCaptureError]=useState('');
 
@@ -47,19 +49,25 @@ export function OwnerDashboard({name}:{name:string}){
   const today=new Date(day+'T00:00:00+08:00');
   const start=new Date(+today-6*86400000);
   const end=new Date(today.getTime()+86400000);
+  const first=new Date(month+'-01T00:00:00+08:00');
+  const last=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),1,-8));
+  const range=async<T,>(load:(a:Date,b:Date)=>Promise<T[]>)=>{
+   if(+last<+start)return (await Promise.all([load(first,last),load(start,end)])).flat();
+   return load(new Date(Math.min(+first,+start)),end);
+  };
   setReport(null);
-  void Promise.allSettled([loadOverview(),availableStock(),loadReceiptInbox(),loadDashboardSales(start,end)]).then(([overview,stock,receipts,pos])=>{
+  void Promise.allSettled([loadOverview(),availableStock(),loadReceiptInbox(),range(loadDashboardSales),range(loadVehicleSales)]).then(([overview,stock,receipts,pos,motors])=>{
    if(current)setReport({
-    day,overview:overview.status==='fulfilled'?overview.value:null,
+    day,month,motors:motors.status==='fulfilled'?motors.value:null,overview:overview.status==='fulfilled'?overview.value:null,
     stock:stock.status==='fulfilled'?stock.value:null,
     receipts:receipts.status==='fulfilled'?receipts.value.length:null,
     pos:pos.status==='fulfilled'?pos.value:null,
    });
   });
   return ()=>{current=false};
- },[day,revision]);
+ },[day,revision,month]);
 
- const active=report?.day===day?report:null;
+ const active=report?.day===day&&report.month===month?report:null;
  const monthly=active?.overview;
  const services=active?.pos?.filter(s=>s.sale_type==='service'&&dayKey(new Date(s.created_at))===day);
  const outstanding=monthly&&monthly.vehicleOutstanding+monthly.serviceOutstanding;
@@ -71,17 +79,25 @@ export function OwnerDashboard({name}:{name:string}){
   setCapturing(true);setCaptureError('');
   try{const receipt=await captureReceipt(file);location.hash='#accounting?tab=expenses&receipt='+encodeURIComponent(receipt.id)}catch(e){setCaptureError(e instanceof Error?e.message:'Gagal menyimpan gambar resit.')}finally{setCapturing(false)}
  }
- const [period,setPeriod]=useState(0);
+ const [period,setPeriod]=useState(3);
  const [query,setQuery]=useState('');
+ const weekStart=dayKey(new Date(+new Date(day+'T00:00:00+08:00')-6*86400000));
+ const recent=active?.pos?.filter(s=>dayKey(new Date(s.created_at))>=weekStart);
+ const rows=recent?.filter(s=>[s.plate,s.bike,'#'+s.id].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
+ const ready=!!active?.motors&&!!active.pos;
+ const entries=[
+  ...(active?.motors||[]).map(m=>({date:dayKey(new Date(m.soldAt)),category:'Motor',value:m.price,seller:m.saleSeller?.trim()||'Tanpa nama'})),
+  ...(active?.pos||[]).map(p=>({date:dayKey(new Date(p.created_at)),category:p.sale_type==='service'?'Servis':'Kaunter',value:p.total,seller:''}))
+ ];
  const points=Array.from({length:7},(_,i)=>{
   const date=new Date(+new Date(day+'T00:00:00+08:00')-(6-i)*86400000);
-  const rows=active?.pos?.filter(s=>dayKey(new Date(s.created_at))===dayKey(date))||[];
-  return {date,total:rows.reduce((n,r)=>n+r.total,0),count:rows.length};
+  const key=dayKey(date);
+  return {date,key,total:entries.reduce((n,r)=>n+(r.date===key?r.value:0),0)};
  });
- const week=points.reduce((a,b)=>({total:a.total+b.total,count:a.count+b.count}),{total:0,count:0});
- const chosen=[points[6],points[5],week][period];
+ const chosen=entries.filter(r=>period===3?r.date.startsWith(month):period===2?r.date>=weekStart:r.date===points[6-period].key);
+ const total=chosen.reduce((sum,r)=>sum+r.value,0);
+ const sellers=Array.from(new Set(chosen.map(r=>r.seller).filter(Boolean)));
  const peak=Math.max(1,...points.map(p=>p.total));
- const rows=active?.pos?.filter(s=>[s.plate,s.bike,'#'+s.id].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
  const hour=Number(timeLabel.format(now).slice(0,2));
  const metrics=[
   ['Stok tersedia',active?.stock,Package,'#inventory','#66dbe3'],
@@ -99,9 +115,21 @@ export function OwnerDashboard({name}:{name:string}){
   {!active?<p role="status">Memuatkan ringkasan…</p>:Object.values(active).includes(null)&&<p role="alert">Sebahagian data belum tersedia. Cuba muat semula.</p>}
   <div className="am-kpis">{metrics.map(([title,value,Icon,href,color])=><a key={title} href={href} style={{'--accent':color} as React.CSSProperties}><Icon/><div><strong>{value??'—'}</strong><small>{title}</small></div></a>)}</div>
   <div className="am-grid"><div>
-   <section className="am-chart"><h2><TrendingUp/>Jualan POS & garaj</h2>
-    <div className="am-sum"><div><strong>{active?.pos?money(chosen.total):'—'}</strong><small>{active?.pos?chosen.count+' transaksi':''}</small></div><div>{['Hari ini','Semalam','7 hari'].map((title,i)=><button key={title} aria-pressed={i===period} onClick={()=>setPeriod(i)}>{title}</button>)}</div></div>
-    {active?.pos&&<div className="am-bars" aria-label="Jualan POS dan garaj tujuh hari terakhir">{points.map(({date,total},i)=><div key={+date} title={money(total)} aria-label={localDate.format(date)+' '+money(total)}><small>{total>=100000?(total/100000).toFixed(1)+'k':Number((total/100).toFixed(2))}</small><i style={{height:Math.max(2,total/peak*115)}}/><small>{date.toLocaleDateString('ms-MY',{weekday:'short',timeZone:'Asia/Kuala_Lumpur'})}</small></div>)}</div>}
+   <section className="am-chart">
+    <h2><TrendingUp/>Laporan jualan<a href="#pos?tab=sales">Lihat rekod</a></h2>
+    <div className="am-sum"><div><strong>{ready?money(total):'—'}</strong><small>{ready?chosen.length+' jualan · selepas diskaun':'Menunggu data jualan'}</small></div>
+    <div style={{flexWrap:'wrap'}}>{['Hari ini','Semalam','7 hari','Bulanan'].map((title,i)=><button key={title} aria-pressed={i===period} onClick={()=>setPeriod(i)}>{title}</button>)}</div></div>
+    {period===3&&<label className="am-row">Bulan laporan<input type="month" aria-label="Bulan laporan" style={{colorScheme:'dark',background:'#20232b',borderRadius:8,padding:8,maxWidth:'64%'}} max={day.slice(0,7)} value={month} onChange={e=>{if(e.target.validity.valid&&/^\d{4}-\d{2}$/.test(e.target.value))pickMonth(e.target.value===day.slice(0,7)?'':e.target.value)}}/></label>}
+    {ready&&<>
+     {['Motor','Servis','Kaunter'].map(category=>{
+      const group=chosen.filter(r=>r.category===category);
+      return <div className="am-row" key={category}><span>{category} · {group.length}{category==='Motor'?' biji':''}</span><b>{money(group.reduce((n,r)=>n+r.value,0))}</b></div>
+     })}
+     {sellers.length>0&&<details open style={{marginTop:14}}><summary style={{cursor:'pointer',color:'#f3ce87'}}>Jualan motor ikut penjual</summary>
+     {sellers.map(name=>{const group=chosen.filter(r=>r.seller===name);return <div className="am-row" key={name}><span>{name} · {group.length} biji</span><b>{money(group.reduce((n,r)=>n+r.value,0))}</b></div>})}</details>}
+     <small style={{marginTop:18}}>Trend semua jualan · 7 hari terkini</small>
+     <div className="am-bars" aria-label="Semua jualan tujuh hari terakhir">{points.map(({date,total})=><div key={+date} title={money(total)} aria-label={localDate.format(date)+' '+money(total)}><small>{total>=100000?(total/100000).toFixed(1)+'k':Number((total/100).toFixed(2))}</small><i style={{height:Math.max(2,total/peak*115)}}/><small>{date.toLocaleDateString('ms-MY',{weekday:'short',timeZone:'Asia/Kuala_Lumpur'})}</small></div>)}</div>
+    </>}
    </section>
    <section><h2><Wallet/>Kewangan kedai</h2>
    {([['Kutipan motor bulan ini',monthly?.vehicleReceipts,'transactions'],['Kutipan POS & garaj bulan ini',monthly?.posReceipts,'transactions'],['Untung kasar motor bulan ini',monthly?.grossProfit,'reports'],['Baki pelanggan',outstanding,'debts']] as const).map(([title,val,tab])=><a key={title} className="am-row" href={'#accounting?tab='+tab}><span>{title}</span><b>{typeof val==='number'?money(val):'—'}</b></a>)}</section>
