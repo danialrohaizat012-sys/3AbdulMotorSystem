@@ -50,6 +50,20 @@ export function Transport(){
  const rows=book?.rows||[];
  const masuk=rows.reduce((n,r)=>n+(r.kind==='out'?0:r.amount),0);
  const keluar=rows.reduce((n,r)=>n+(r.kind==='out'?r.amount:0),0);
+ async function remove(row:Row){
+  if(busy||!confirm(['Padam rekod ini secara kekal?',row.arrived_on.split('-').reverse().join('/'),names[row.kind]+' · '+row.details,(row.bikes?row.bikes+' biji · ':'')+money(row.amount),'Baki akan dikira semula.'].join('\n')))return;
+  saving(true);tell('');
+  try{
+   const {data,error}=await supabase!.from(row.kind==='arrival'?'transport_arrivals':'transport_moves')
+    .delete().eq('id',row.id).eq('revision',row.revision).select('id').maybeSingle();
+   if(error?.message.startsWith('Baki '))throw Error('Tidak boleh padam kerana baki akan menjadi negatif. Semak rekod keluar dahulu.');
+   if(error||!data)throw Error('Padam belum disahkan. Semak semula senarai rekod.');
+   tell('Rekod dipadam.');reload(n=>n+1);
+  }catch(e){
+   const msg=e instanceof Error?e.message:'Gagal memadam rekod.';
+   tell(msg);window.alert(msg);
+  }finally{saving(false)}
+ }
  function switchTo(k:Kind){
   if((draft.details||draft.amount||draft.bikes)&&!confirm('Kosongkan borang ini?'))return;
   set(fresh(k));tell('');
@@ -79,7 +93,7 @@ export function Transport(){
   <div style={{overflowX:'auto'}}><table className="t-book">
   <thead><tr><th>Tarikh</th><th>Detail</th><th>Masuk</th><th>Keluar</th><th>Baki</th><th/></tr></thead>
   <tbody><tr><td/><td>Baki dibawa</td><td/><td/><td>{money(book.carry)}</td><td/></tr>
-  {rows.map(r=><tr key={r.id}><td>{r.arrived_on.split('-').reverse().join('/')}</td><td>{r.details}{r.bikes>0?' · '+r.bikes+' biji':''}</td><td>{r.kind!=='out'&&money(r.amount)}</td><td>{r.kind==='out'&&money(r.amount)}</td><td>{money(r.balance)}</td><td><button disabled={busy||!!revision||!!draft.details||!!draft.bikes||!!draft.amount} className="btn subtle" onClick={()=>{tell('');set({...r,bikes:String(r.bikes),amount:(r.amount/100).toFixed(2)});window.scrollTo(0,0)}}>Edit</button></td></tr>)}</tbody>
+  {rows.map(r=><tr key={r.id}><td>{r.arrived_on.split('-').reverse().join('/')}</td><td>{r.details}{r.bikes>0?' · '+r.bikes+' biji':''}</td><td>{r.kind!=='out'&&money(r.amount)}</td><td>{r.kind==='out'&&money(r.amount)}</td><td>{money(r.balance)}</td><td><button disabled={busy||!!revision||!!draft.details||!!draft.bikes||!!draft.amount} className="btn subtle" onClick={()=>{tell('');set({...r,bikes:String(r.bikes),amount:(r.amount/100).toFixed(2)});window.scrollTo(0,0)}}>Edit</button> <button type="button" disabled={busy||!!revision} className="btn subtle" style={{color:'#ff9999'}} onClick={()=>void remove(r)}>Padam</button></td></tr>)}</tbody>
   <tfoot><tr><td/><td>Jumlah bulan</td><td>{money(masuk)}</td><td>{money(keluar)}</td><td>{money(book.carry+masuk-keluar)}</td><td/></tr></tfoot>
   </table></div></>}
   </section>
