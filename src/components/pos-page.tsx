@@ -1,4 +1,5 @@
 import {GarageDesk,QuickReceipt} from './garage-desk';
+import {CancelMotor} from './cancel-motor';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {Toaster,toast} from 'sonner';
 import {ArrowLeft,Search,X,Plus,Minus,Trash2,ShoppingCart,Package,Receipt,Wallet,Printer,MessageCircle,RefreshCw,ScanLine,AlertTriangle,PackagePlus,SlidersHorizontal,Pencil,Banknote,Wrench,Bike} from 'lucide-react';
@@ -51,7 +52,7 @@ export function PosPage({staff}:{staff:StaffProfile}){
   {tab==='garage'&&seller&&<GarageDesk owner={staff.role==='owner'} opened={!!shift} reload={reload}/>}
   {tab==='vehicles'&&canSellVehicles&&<CounterVehicles staff={staff}/>}
   {tab==='products'&&<Products products={products} loading={loading} manager={manager} onChanged={reload}/>}
-  {tab==='sales'&&<Sales onOpen={setOpenSale} showVehicleSales={canAccess(staff,'inventory')}/>}
+  {tab==='sales'&&<Sales owner={owner} onOpen={setOpenSale} showVehicleSales={canAccess(staff,'inventory')}/>}
   {tab==='shift'&&seller&&<ShiftPanel shift={shift} onChanged={reload}/>}
   {openSale&&<SaleDialog fresh={justSold===openSale.id&&openSale.status==='completed'} sale={openSale} owner={owner} onClose={()=>{setOpenSale(null);setJustSold(null);if(location.hash.includes('sale='))location.hash=posTabHash(tab)}} onChanged={s=>{setOpenSale(s);void reload()}}/>}
  </main>;
@@ -203,7 +204,7 @@ function StockDialog({product,kind,onClose,onSaved}:{product:PosProduct;kind:'re
 
 const dayStart=(iso:string)=>new Date(iso+'T00:00:00+08:00');
 const todayKL=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kuala_Lumpur'});
-function Sales({onOpen,showVehicleSales}:{onOpen:(s:PosSale)=>void;showVehicleSales:boolean}){
+function Sales({onOpen,showVehicleSales,owner}:{owner:boolean;onOpen:(s:PosSale)=>void;showVehicleSales:boolean}){
  const [vehicleSales,setVehicleSales]=useState<VehicleSaleRow[]>([]);
  const latestLoad=useRef(0);
  const [day,setDay]=useState(todayKL());const [sales,setSales]=useState<PosSale[]>([]);const [found,setFound]=useState<PosSale[]|null>(null);const [hq,setHq]=useState('');const [searching,setSearching]=useState(false);
@@ -247,7 +248,7 @@ function Sales({onOpen,showVehicleSales}:{onOpen:(s:PosSale)=>void;showVehicleSa
    const invoiceRef='INV-'+vehicleId(v.id,v.stockNo??undefined);
    const message='Salam '+v.buyer+', terima kasih membeli '+v.brand+' '+v.model+' di 3 Abdul Motor. Rujukan invois anda '+invoiceRef+'.';
    const whatsapp=/^[1-9][0-9]{8,14}$/.test(phone)?'https://wa.me/'+phone+'?text='+encodeURIComponent(message):'';
-   return <div key={'motor-'+v.id} className="pos-product-row pos-sale-row"><div><b>{v.brand} {v.model} <span className="pos-badge"><Bike size={12}/>Jualan motor</span></b><small>{vehicleId(v.id,v.stockNo??undefined)}{v.plate?' · '+v.plate:''} · {v.buyer} · {dateText(v.soldAt)}</small><small>Seller: {v.saleSeller||'Belum direkod'}</small></div><div className="pos-row-stock"><strong>{money(v.price)}</strong><div className="action-row"><a className="quiet-link" href={'#inventory?record='+v.id}>Lihat rekod</a><button type="button" className="btn subtle" onClick={()=>printMotorInvoice(v.id)}><Printer size={15}/>Invois</button>{whatsapp?<a className="btn subtle" href={whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle size={15}/>WhatsApp</a>:<button type="button" className="btn subtle" disabled title="Nombor telefon pembeli belum tersedia"><MessageCircle size={15}/>WhatsApp</button>}</div></div></div>;
+   return <div key={'motor-'+v.id} className="pos-product-row pos-sale-row"><div><b>{v.brand} {v.model} <span className="pos-badge"><Bike size={12}/>Jualan motor</span></b><small>{vehicleId(v.id,v.stockNo??undefined)}{v.plate?' · '+v.plate:''} · {v.buyer} · {dateText(v.soldAt)}</small><small>Seller: {v.saleSeller||'Belum direkod'}</small></div><div className="pos-row-stock"><strong>{money(v.price)}</strong><div className="action-row"><a className="quiet-link" href={'#inventory?record='+v.id}>Lihat rekod</a><button type="button" className="btn subtle" onClick={()=>printMotorInvoice(v.id)}><Printer size={15}/>Invois</button>{whatsapp?<a className="btn subtle" href={whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle size={15}/>WhatsApp</a>:<button type="button" className="btn subtle" disabled title="Nombor telefon pembeli belum tersedia"><MessageCircle size={15}/>WhatsApp</button>}{owner&&<CancelMotor sale={v} refresh={load}/>}</div></div></div>;
   }
   const s=row.s;
   return <button key={'pos-'+s.id} className={'pos-product-row pos-sale-row'+(s.status==='voided'?' inactive':'')} onClick={()=>void loadSale(s.id).then(onOpen).catch(e=>toast.error(errorText(e)))}><div><b>{receiptNo(s.id)}{s.saleType==='service'&&<span className="pos-badge"><Wrench size={12}/>Servis · {s.plate}</span>}{s.status==='voided'?' · DIBATALKAN':''}</b><small>{new Date(s.createdAt).toLocaleTimeString('ms-MY',{timeZone:'Asia/Kuala_Lumpur',hour:'2-digit',minute:'2-digit'})} · {s.customerName||'Walk-in'} · {s.cashierName}</small></div><div className="pos-row-stock"><span>{[...new Set((s.payments||[]).filter(p=>p.amount>0).map(p=>methodLabels[p.method]))].join(' + ')}</span><strong>{money(s.total)}</strong></div></button>;})}{!loading&&!error&&!shown.length&&<p className="muted">Tiada jualan pada tarikh ini.</p>}</div>

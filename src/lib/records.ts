@@ -86,4 +86,12 @@ export async function takeVehiclePart(v:Vehicle,productId:number,qty:number,requ
 export async function returnVehiclePart(v:Vehicle,moveId:number,requestId:string){const {error}=await client().rpc('vehicle_return_part',{p_vehicle:v.id,p_version:v.version??0,p_move:moveId,p_request:requestId});if(error)throw Error(errorMessage(error));recordCache.clear()}
 
 // Select references only, in bounded batches; never download vehicle photos for accounting.
+export async function cancelMotorSale(id:number,soldAt:string,price:number,reason:string){
+ const {error}=await client().rpc('cancel_motor_sale',{p_vehicle:id,p_sold_at:soldAt,p_price:price,p_reason:reason.trim()});
+ if(error)throw Error(error.message);
+ clearCaches();
+ window.dispatchEvent(new Event('3am-operations-changed'));
+}
+
 export async function loadStockNumbers(ids:number[]){const unique=[...new Set(ids)];const numbers=new Map<number,number>();for(let offset=0;offset<unique.length;offset+=200){const {data,error}=await client().from('vehicles').select('id,stock_no').in('id',unique.slice(offset,offset+200));if(error)throw Error('Rujukan stok gagal dimuatkan. Cuba semula.');for(const row of data||[])if(row.stock_no!=null)numbers.set(row.id,row.stock_no)}return numbers}
+
