@@ -5,29 +5,26 @@ import {todayKL,parseMoney} from '../lib/accounting-model';
 import {money} from '../lib/motor';
 import './transport.css';
 
-type Arrival={id:string;arrived_on:string;details:string;bikes:number;amount:number;revision:string};
-const fresh=()=>({id:String(crypto.randomUUID()),arrived_on:todayKL(),details:'',bikes:'',amount:'',revision:''});
+type Kind='arrival'|'opening'|'credit'|'out';
+type Row={id:string;arrived_on:string;details:string;bikes:number;amount:number;revision:string;balance:number;kind:Kind};
+type Book={current:number;carry:number;rows:Row[]};
+const names={arrival:'Motor sampai',opening:'Baki awal',credit:'Masuk lain',out:'Ambilan / potongan'};
+const fresh=(kind:Kind='arrival')=>({id:String(crypto.randomUUID()),arrived_on:todayKL(),details:'',bikes:'',amount:'',revision:'',kind});
 export function Transport(){
- const [draft,set]=useState(fresh);
+ const [draft,set]=useState(()=>fresh());
  const [month,choose]=useState(todayKL().slice(0,7));
- const [rows,list]=useState<Arrival[]|null>(null);
+ const [book,list]=useState<Book|null>(null);
  const [version,reload]=useState(0);
  const [busy,saving]=useState(false);
  const [message,tell]=useState('');
  const [failed,fail]=useState(false);
+ const {kind,revision}=draft,arrival=kind==='arrival',out=kind==='out';
  useEffect(()=>{
-  let live=true;
-  list(null);fail(false);
+  let live=true;list(null);fail(false);
   async function read(){
-   const end=new Date(month+'-01T00:00:00Z');end.setUTCMonth(end.getUTCMonth()+1);
-   const all:Arrival[]=[];
-   for(let i=0;live;i+=200){
-    const {data,error}=await supabase!.from('transport_arrivals').select('*').gte('arrived_on',month+'-01').lt('arrived_on',end.toISOString().slice(0,10)).order('arrived_on',{ascending:false}).order('id').range(i,i+199);
-    if(error)throw error;
-    all.push(...data);
-    if(data.length<200)break;
-   }
-   if(live)list(all);
+   const {data,error}=await supabase!.rpc('transport_month',{d:month+'-01'});
+   if(error||!data)throw Error();
+   if(live)list(data);
   }
   void read().catch(()=>{if(live)fail(true)});
   return ()=>{live=false};
@@ -36,33 +33,55 @@ export function Transport(){
   e.preventDefault();if(busy)return;
   saving(true);tell('');
   try{
-   const details=draft.details.trim();
-   if(!details)throw Error('Isi butiran penghantaran.');
-   const values={arrived_on:draft.arrived_on,details,bikes:Number(draft.bikes),amount:parseMoney(draft.amount)};
-   const table=supabase!.from('transport_arrivals');
-   const request=draft.revision?table.update({...values,revision:crypto.randomUUID()}).eq('id',draft.id).eq('revision',draft.revision):table.insert({...values,id:draft.id});
+   const amount=parseMoney(draft.amount);
+   if(amount<=0)throw Error('Isi amaun melebihi RM0.');
+   const details=draft.details.trim()||(arrival?'Transport 3 Abdul':names[kind]);
+   if(out&&!confirm('Rekod keluar '+money(amount)+' · '+details+'?'))return;
+   const values={arrived_on:draft.arrived_on,details,amount,...(arrival?{bikes:Number(draft.bikes)}:{kind})};
+   const table=supabase!.from(arrival?'transport_arrivals':'transport_moves');
+   const request=revision?table.update({...values,revision:crypto.randomUUID()}).eq('id',draft.id).eq('revision',revision):table.insert({...values,id:draft.id});
    const {error,data}=await request.select('id').maybeSingle();
-   if(error||!data)throw Error('Simpanan belum dapat disahkan. Muat semula senarai dan semak rekod sebelum mencuba lagi.');
-   choose(draft.arrived_on.slice(0,7));set(fresh());reload(n=>n+1);tell('Rekod penghantaran disimpan.');
+   if(error?.message.startsWith('Baki '))throw Error(error.message);
+   if(error?.code==='23505'&&kind==='opening')throw Error('Baki awal sudah ada. Edit rekod asal.');
+   if(error||!data)throw Error('Simpanan belum disahkan. Muat semula dan semak rekod dahulu.');
+   choose(draft.arrived_on.slice(0,7));set(fresh());reload(n=>n+1);tell('Rekod disimpan.');
   }catch(err){tell(err instanceof Error?err.message:'Gagal menyimpan rekod.')}finally{saving(false)}
+ }
+ const rows=book?.rows||[];
+ const masuk=rows.reduce((n,r)=>n+(r.kind==='out'?0:r.amount),0);
+ const keluar=rows.reduce((n,r)=>n+(r.kind==='out'?r.amount:0),0);
+ function switchTo(k:Kind){
+  if((draft.details||draft.amount||draft.bikes)&&!confirm('Kosongkan borang ini?'))return;
+  set(fresh(k));tell('');
  }
  return <main className="transport-page">
   <h1><Truck/>3 Abdul Transport</h1>
-  <section><h2>{draft.revision?'Edit penghantaran':'Rekod motor sampai'}</h2>
-   <form onSubmit={save}><fieldset disabled={busy}>
-    <label className="field"><span>Tarikh sampai</span><input required type="date" max={todayKL()} value={draft.arrived_on} onChange={e=>set({...draft,arrived_on:e.target.value})}/></label>
-    <label className="field"><span>Butiran penghantaran</span><textarea required rows={2} maxLength={1000} placeholder="Contoh: KL ke Mulong · 2 NVX, 1 Y15" value={draft.details} onChange={e=>set({...draft,details:e.target.value})}/></label>
-    <label className="field"><span>Motor sampai (biji)</span><input required type="number" inputMode="numeric" min="1" max="10000" value={draft.bikes} onChange={e=>set({...draft,bikes:e.target.value})}/></label>
-    <label className="field"><span>Jumlah penghantaran (RM)</span><input required type="number" inputMode="decimal" min="0" step="0.01" max="1000000" placeholder="0.00" value={draft.amount} onChange={e=>set({...draft,amount:e.target.value})}/></label>
-    <div className="action-row"><button className="btn primary">{busy?'Menyimpan…':draft.revision?'Simpan perubahan':'Simpan rekod'}</button>{draft.revision&&<button type="button" className="btn subtle" onClick={()=>set(fresh())}>Batal</button>}</div>
-   </fieldset></form>
-   <p role="status">{message}</p>
+  <section>
+  <div className="action-row"><h2>Baki upah semasa · semua bulan</h2><b style={{fontSize:26,color:'#ffe178'}}>{book?money(book.current):'—'}</b></div>
+  {!revision&&<div className="action-row" style={{marginTop:20}}>
+  {(['arrival','out'] as const).map(k=><button key={k} disabled={busy} className={'btn '+((k==='out')===out?'primary':'subtle')} onClick={()=>switchTo(k)}>{k==='out'?'− Keluar / Bayar upah':'+ Masuk / Motor sampai'}</button>)}</div>}
+  {revision&&<h2>Edit · {names[kind]}</h2>}
+  <form onSubmit={save}><fieldset disabled={busy}>
+  <label className="field"><span>Tarikh</span><input required type="date" max={todayKL()} value={draft.arrived_on} onChange={e=>set({...draft,arrived_on:e.target.value})}/></label>
+  <label className="field"><span>Detail</span><input maxLength={1000} placeholder={out?'Ambilan, roadtax, EX5 Dream…':arrival?'Transport 3 Abdul':names[kind]} value={draft.details} onChange={e=>set({...draft,details:e.target.value})}/></label>
+  {arrival?<label className="field"><span>Motor × RM200</span><input required type="number" inputMode="numeric" min="1" max="10000" value={draft.bikes} onChange={e=>set({...draft,bikes:e.target.value,amount:e.target.value?String(Number(e.target.value)*200):''})}/></label>:<span/>}
+  <label className="field"><span>{out?'Keluar':'Masuk'} (RM)</span><input required type="number" inputMode="decimal" min=".01" step=".01" max="1000000" placeholder="0.00" value={draft.amount} onChange={e=>set({...draft,amount:e.target.value})}/></label>
+  <div className="action-row">
+  <button className="btn primary" disabled={!book}>{busy?'Menyimpan…':revision?'Simpan perubahan':out?'Rekod bayaran':'Simpan masuk'}</button>
+  {!revision&&!out&&<label className="field"><select aria-label="Jenis masuk" value={kind} onChange={e=>switchTo(e.target.value as Kind)}><option value="arrival">Motor sampai</option><option value="opening">Baki awal dari Excel</option><option value="credit">Masuk lain</option></select></label>}
+  {revision&&<button type="button" className="btn subtle" onClick={()=>set(fresh())}>Batal</button>}</div>
+  </fieldset></form>
+  <p role="status">{message||(out?'Rekod wang yang sudah dibayar atau dipotong. Tiada pindahan bank dibuat.':arrival?'Amaun boleh diubah untuk kadar khas.':kind==='opening'?'Masukkan sekali sahaja, sebelum penghantaran pertama.':'')}</p>
   </section>
-  <section><div className="action-row"><h2>Rekod bulanan</h2><input aria-label="Bulan rekod" type="month" max={todayKL().slice(0,7)} value={month} onChange={e=>{if(e.target.value&&e.target.validity.valid)choose(e.target.value)}}/><button className="btn subtle" onClick={()=>reload(n=>n+1)}>Muat semula</button></div>
-   {failed?<p role="alert">Rekod gagal dimuatkan. Cuba muat semula.</p>:!rows?<p>Memuatkan…</p>:<>
-   <strong>{rows.length} penghantaran · {rows.reduce((n,r)=>n+r.bikes,0)} biji · {money(rows.reduce((n,r)=>n+r.amount,0))}</strong>
-   {!rows.length&&<p>Tiada penghantaran bulan ini.</p>}
-   {rows.map(r=><article key={r.id}><time>{r.arrived_on.split('-').reverse().join('/')}</time><span>{r.details}</span><b>{r.bikes} biji</b><b>{money(r.amount)}</b><button disabled={busy||!!draft.revision||!!draft.details||!!draft.bikes||!!draft.amount} className="btn subtle" onClick={()=>{tell('');set({...r,bikes:String(r.bikes),amount:(r.amount/100).toFixed(2)});window.scrollTo(0,0)}}>Edit</button></article>)}</>}
+  <section><div className="action-row"><h2>Laporan bulanan</h2><input aria-label="Bulan rekod" type="month" max={todayKL().slice(0,7)} value={month} onChange={e=>{if(e.target.value&&e.target.validity.valid)choose(e.target.value)}}/><button className="btn subtle" onClick={()=>reload(n=>n+1)}>Muat semula</button></div>
+  {failed?<p role="alert">Rekod gagal dimuatkan. Cuba muat semula.</p>:!book?<p>Memuatkan…</p>:<>
+  <strong>{rows.reduce((n,r)=>n+r.bikes,0)} biji · Baki akhir {money(book.carry+masuk-keluar)}</strong>
+  <div style={{overflowX:'auto'}}><table className="t-book">
+  <thead><tr><th>Tarikh</th><th>Detail</th><th>Masuk</th><th>Keluar</th><th>Baki</th><th/></tr></thead>
+  <tbody><tr><td/><td>Baki dibawa</td><td/><td/><td>{money(book.carry)}</td><td/></tr>
+  {rows.map(r=><tr key={r.id}><td>{r.arrived_on.split('-').reverse().join('/')}</td><td>{r.details}{r.bikes>0?' · '+r.bikes+' biji':''}</td><td>{r.kind!=='out'&&money(r.amount)}</td><td>{r.kind==='out'&&money(r.amount)}</td><td>{money(r.balance)}</td><td><button disabled={busy||!!revision||!!draft.details||!!draft.bikes||!!draft.amount} className="btn subtle" onClick={()=>{tell('');set({...r,bikes:String(r.bikes),amount:(r.amount/100).toFixed(2)});window.scrollTo(0,0)}}>Edit</button></td></tr>)}</tbody>
+  <tfoot><tr><td/><td>Jumlah bulan</td><td>{money(masuk)}</td><td>{money(keluar)}</td><td>{money(book.carry+masuk-keluar)}</td><td/></tr></tfoot>
+  </table></div></>}
   </section>
  </main>
 }
