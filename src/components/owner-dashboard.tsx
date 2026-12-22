@@ -161,7 +161,7 @@ export function OwnerDashboard({name}:{name:string}){
         ['POS & Garaj',monthly?.posReceipts],
         ['Servis lama',monthly?.serviceReceipts],
        ].map(([label,value])=><div className="flex justify-between gap-2 border-b border-white/10 pb-2" key={label}><dt className="text-slate-300">{label}</dt><dd className="font-bold tabular-nums">{typeof value==='number'?money(value):'—'}</dd></div>)}</dl>
-       <a href="#accounting" className="mt-3 inline-flex items-center gap-2 text-sm text-yellow-200 hover:underline"><Camera size={16}/>Resit belanja</a>
+       <a href="#accounting" className="mt-3 inline-flex items-center gap-2 text-sm text-yellow-200 hover:underline"><Camera size={16}/>Resit belanja</a><a href="#accounting?tab=investors" className="mt-3 ml-4 inline-flex items-center gap-2 text-sm text-yellow-200 hover:underline"><Wallet size={16}/>Rekod Pemodal</a>
       </section>
      </div>
     </div>
