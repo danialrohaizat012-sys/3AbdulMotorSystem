@@ -35,3 +35,20 @@ export function Aeon({vehicle:v,settings}:{vehicle:Vehicle;settings:BusinessSett
  <small>Anggaran kedai sahaja. Kadar dan ansuran sebenar tertakluk kepada kelulusan pembiaya.</small>
  </section>
 }
+
+export function CatalogueAeon({bikes,settings}:{bikes:Vehicle[];settings:BusinessSettings|null}){
+ const [id,choose]=useState('');
+ const available=bikes.filter(v=>v.status!=='sold'&&v.price>0).sort((a,b)=>a.brand.localeCompare(b.brand)||a.model.localeCompare(b.model)||b.year-a.year);
+ const selected=available.find(v=>String(v.id)===id);
+ if(!available.length)return null;
+ return <section className="aeon-catalogue" aria-label="Kira ansuran motosikal">
+  <div className="aeon-heading">
+   <div><h2>Kalkulator AEON</h2><p>Pilih motor dan masukkan deposit untuk lihat ansuran bulanan.</p></div>
+   <select aria-label="Pilih motosikal untuk kira ansuran" value={selected?id:''} onChange={e=>choose(e.target.value)}>
+    <option value="">Pilih motosikal…</option>
+    {available.map(v=><option key={v.id} value={v.id}>{v.brand} {v.model} · {v.year} · {v.bikeCondition==='new'?'Baru':'Secondhand'} · {money(v.price)} · #{v.stockNo??v.id}{v.status==='reserved'?' (Ditempah)':''}</option>)}
+   </select>
+  </div>
+  {selected&&<Aeon key={selected.id} vehicle={selected} settings={settings}/>}
+ </section>
+}

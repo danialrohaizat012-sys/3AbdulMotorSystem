@@ -7,7 +7,7 @@ import {MotorFooter} from './motor-footer';
 import {can,canAccess} from '@/lib/staff';
 import type {StaffProfile} from '@/lib/staff';
 import {CatalogueProfile} from './catalogue-profile';
-import {Aeon} from './aeon';
+import {Aeon,CatalogueAeon} from './aeon';
 import {LoanCalculator} from './loan-calculator';
 import {loanSettings} from '@/lib/loan';
 import {cataloguePage} from '@/lib/catalogue-page';
@@ -101,6 +101,7 @@ export default function MotorApp({mode,staffProfile=null}:{mode:Mode;staffProfil
    {admin&&!editable&&staff&&<p className="form-note access-note">Akses baca sahaja untuk stok inventori. Had bayaran dan tindakan lain ditetapkan oleh owner.</p>}
    {error&&<div className="error-banner" role="alert"><span>{error}</span><button className="btn subtle" onClick={()=>void load(true)}><RefreshCw size={16}/>Cuba semula</button></div>}
    {admin&&<div className="stats">{stats.map(([label,value,Icon])=>{const I=Icon as typeof Bike;return <div className="stat" key={String(label)}><div><span>{String(label)}</span><I size={18}/></div><strong>{loading||error?"—":String(value)}</strong></div>})}</div>}
+   {!admin&&!loading&&!error&&<CatalogueAeon bikes={bikes} settings={settings}/>}
    <section className="records-section"><div className="section-label"><div><span className="section-number">01</span><h2>{mode==='inventory'?'Senarai stok':'Senarai motosikal'}</h2><span className="count">{loading||error?"—":filtered.length}</span></div><button className="btn subtle refresh-records" disabled={loading} onClick={()=>void load(true)} aria-label="Muat semula rekod"><RefreshCw size={16}/><span>Muat semula</span></button></div>
    <div className="filters"><div className="search"><Search size={18}/><input aria-label="Cari rekod" placeholder={mode==='catalogue'?'Cari jenama, model atau tahun…':'Cari jenama, model atau nombor plat…'} value={query} onChange={e=>setQuery(e.target.value)}/>{query&&<button aria-label="Kosongkan carian" onClick={()=>setQuery('')}><X size={16}/></button>}</div>{<Picker value={brand} onChange={setBrand} options={{all:'Semua jenama',...Object.fromEntries([...new Set(bikes.map(v=>v.brand))].map(b=>[b,b]))}}/>}{<Picker value={condition} onChange={setCondition} options={{all:'New & Secondhand',...conditionLabels}}/>}<Picker value={status} onChange={setStatus} options={{...(admin?{active:'Stok aktif'}:{}),all:'Semua status',...bikeStatuses}}/>{mode==='catalogue'&&<Picker value={sort} onChange={setSort} options={{latest:'Stok terkini',price_low:'Harga: rendah ke tinggi',price_high:'Harga: tinggi ke rendah',year_new:'Tahun: terbaru',mileage_low:'Jarak: paling rendah'}}/>}</div>
    {mode==='catalogue'&&!loading&&!error&&filtered.length>0&&<p className="catalogue-results" aria-live="polite">Menunjukkan {pagination.start}–{pagination.end} daripada {pagination.total} motosikal</p>}

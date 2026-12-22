@@ -15,3 +15,16 @@
 .aeon-inline{margin:16px 0;background:#fff;padding:14px;border-radius:16px;color:#222}
 .aeon-inline summary{cursor:pointer;font-weight:750;padding:4px 0}
 .aeon-inline[open] summary{margin-bottom:10px}
+.aeon-catalogue{margin:18px 0;border:1px solid #e4b74a66;border-radius:18px;overflow:hidden;background:white;min-width:0}
+.aeon-heading{display:grid;grid-template-columns:1fr minmax(0,1fr);gap:14px;align-items:center;padding:20px;background:linear-gradient(115deg,#ffe69b,#ffc638);color:#211a09}
+.aeon-heading h2{font-size:21px;font-weight:800;color:#211a09}
+.aeon-heading p{font-size:14px;color:#483918;margin-top:3px}
+.aeon-heading select{width:100%;min-width:0;padding:13px;border-radius:12px;background:white;color:#211a09;color-scheme:light;font-size:16px;text-overflow:ellipsis}
+.aeon-catalogue .aeon-box{padding:clamp(14px,2vw,26px)}
+@media(min-width:850px){
+ .aeon-catalogue .aeon-box{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}
+ .aeon-catalogue .aeon-box>*{grid-column:1}
+ .aeon-catalogue .aeon-box>[aria-live]{grid-column:2;grid-row:1/8}
+ .aeon-catalogue .aeon-box>small{grid-column:2;grid-row:8}
+}
+@media(max-width:849px){.aeon-heading{grid-template-columns:minmax(0,1fr);padding:15px}}
