@@ -47,7 +47,7 @@ export function QuickReceipt({sale}:{sale:PosSale}){
 }
 type Spend={settled_at:string;id:string;mechanic:string;created_at:string;detail:string;category:string;cash:boolean;taken:number;spent:number|null;photo:string|null};
 const categories=['Alat ganti pelanggan','Stok garaj','Peralatan bengkel','Belanja operasi','Lain-lain'];
-function Expense({row,opened,done}:{row?:Spend;opened:boolean;done:()=>void}){
+function Expense({row,opened,done,proof}:{proof?:Proof;row?:Spend;opened:boolean;done:()=>void}){
  const [mode,choose]=useState('Tunai'),[value,set]=useState(''),[busy,wait]=useState(false),[id]=useState(()=>crypto.randomUUID());
  const advance=!row&&mode==='Pendahuluan';
  const change=row?row.taken-Math.round(Number(value)*100):0;
@@ -57,7 +57,7 @@ function Expense({row,opened,done}:{row?:Spend;opened:boolean;done:()=>void}){
   try{
    const amount=parseMoney(value),file=f.get('file') as File|null;
    if(amount<0||(!row&&!amount)||change<0)throw Error('Semak jumlah.');
-   const fields={category:String(f.get('category')),detail:String(f.get('detail')).trim(),spent:advance?null:amount,photo:file?.size?await photo(file):null};
+   const fields={category:String(f.get('category')),detail:String(f.get('detail')).trim(),spent:advance?null:amount,photo:proof?.photo??(file?.size?await photo(file):null)};
    if(!fields.detail)throw Error('Isi butiran.');
    const table=db.from('garage_spend');
    const query=row?table.update(fields).eq('id',row.id).is('spent',null):table.insert({...fields,id,mechanic:f.get('mechanic'),cash:mode!=='Bank / QR',taken:amount});
@@ -67,12 +67,12 @@ function Expense({row,opened,done}:{row?:Spend;opened:boolean;done:()=>void}){
   }catch(e){toast.error(e instanceof Error?e.message:'Gagal menyimpan.')}finally{wait(false)}
  }
  return <form onSubmit={save}><fieldset disabled={busy} className="form-grid" style={{border:0,padding:0,minWidth:0}}>
- {!row?<><label className="field">Jenis<select value={mode} onChange={e=>choose(e.target.value)}>{['Tunai','Bank / QR','Pendahuluan'].map(x=><option key={x}>{x}</option>)}</select></label>
- <label className="field">Mekanik<select required name="mechanic" defaultValue=""><option value="">Pilih mekanik</option><option>Aney</option><option>Hanis</option><option>Muhaimin</option></select></label></>:<b>{row.mechanic} · Ambil {money(row.taken)}</b>}
+ {!row?<><label className="field">Jenis<select value={mode} onChange={e=>choose(e.target.value)}>{(proof?['Tunai','Bank / QR']:['Tunai','Bank / QR','Pendahuluan']).map(x=><option key={x}>{x}</option>)}</select></label>
+ <label className="field">Mekanik<select required name="mechanic" defaultValue={proof?.display_name||""}><option value="">Pilih mekanik</option><option>Aney</option><option>Hanis</option><option>Muhaimin</option></select></label></>:<b>{row.mechanic} · Ambil {money(row.taken)}</b>}
  <label className="field">Kategori<select name="category" defaultValue={row?.category}>{categories.map(x=><option key={x}>{x}</option>)}</select></label>
  <label className="field">Butiran<input name="detail" required maxLength={250} defaultValue={row?.detail} placeholder="Contoh: Bearing DAF 1789"/></label>
  <label className="field">{advance?'Duit diambil':'Belanja sebenar'} (RM)<input required type="number" inputMode="decimal" min={row?0:.01} max={row?row.taken/100:1000000} step=".01" value={value} onChange={e=>set(e.target.value)}/></label>
- {!advance&&<label className="field">Gambar resit (pilihan)<input type="file" accept="image/*" name="file"/></label>}
+ {!proof&&!advance&&<label className="field">Gambar resit (pilihan)<input type="file" accept="image/*" name="file"/></label>}
  {row&&value&&change>0&&<label><input type="checkbox" required key={value}/> Saya sudah pulangkan {money(change)} ke laci</label>}
  {!opened&&mode!=='Bank / QR'?<a href="#pos?tab=shift">Buka kaunter dahulu</a>:<button className="btn primary">{busy?'Menyimpan…':advance?'Rekod pendahuluan':row?'Selesaikan pendahuluan':'Simpan belanja'}</button>}
  </fieldset></form>
@@ -109,6 +109,7 @@ export function GarageDesk({owner,opened,reload}:{owner:boolean;opened:boolean;r
  },[view,date,month,v,owner]);
  function done(){select(undefined);refresh(n=>n+1);pick(todayKL());void reload()}
  return <section className="operation-panel">
+ <PhotoInbox owner={owner} opened={opened} done={done}/>
  <div className="action-row">
  <button className={'btn '+(!view?'primary':'subtle')} onClick={()=>show('')}>Jualan servis</button>
  <button className={'btn '+(view==='out'?'primary':'subtle')} onClick={()=>show('out')}><Camera size={16}/>Belanja garaj</button>
@@ -159,4 +160,62 @@ function Book({row,data,done}:{row:Spend;data:Summary;done:()=>void}){
   }catch(e){toast.error(e instanceof Error?e.message:'Semak Akaun sebelum mencuba lagi.')}finally{wait(false)}
  }
  return <div className="action-row"><label className="field"><select aria-label="Akaun bayaran" value={account} onChange={e=>set(e.target.value)}><option value="">Pilih akaun</option>{data.accounts?.filter(a=>(a.type==='cash')===row.cash).map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label><button className="btn subtle" disabled={!account||busy} onClick={post}>Catat ke Akaun</button></div>
+}
+
+type Proof={photo:string;display_name:string|null;sent_at:string};
+function PhotoInbox({owner,opened,done}:{owner:boolean;opened:boolean;done:()=>void}){
+ const [busy,wait]=useState(false),[message,tell]=useState(''),[rev,refresh]=useState(0);
+ const [queue,list]=useState<Proof[]>([]),[active,choose]=useState<Proof>(),[url,show]=useState('');
+ const [pending,hold]=useState<Spend[]>([]),[advance,select]=useState(''),[error,fail]=useState(false);
+ useEffect(()=>{
+  if(!owner)return;
+  let live=true;
+  async function load(){
+   const [a,b]=await Promise.all([db.from('garage_waiting').select('*').order('sent_at'),db.from('garage_spend').select('*').is('spent',null)]);
+   if(!live)return;
+   if(a.error||b.error){fail(true);return}
+   fail(false);list(a.data);hold(b.data);
+  }
+  void load();window.addEventListener('focus',load);
+  return ()=>{live=false;window.removeEventListener('focus',load)};
+ },[owner,rev]);
+ async function send(file?:File){
+  if(!file||busy)return;
+  wait(true);tell('Menghantar gambar…');
+  try{
+   const path=await photo(file);
+   const {error}=await db.from('garage_inbox').insert({photo:path}).select('photo').single();
+   if(error)throw error;
+   tell('Resit dihantar untuk semakan bos. Tak perlu isi borang belanja.');refresh(n=>n+1);
+  }catch{tell('Penghantaran belum disahkan. Semak dengan bos sebelum hantar semula.')}finally{wait(false)}
+ }
+ async function review(p:Proof){
+  wait(true);
+  try{show(await link('garage-proof',p.photo,600));choose(p);select('')}
+  catch{toast.error('Gambar gagal dibuka. Cuba lagi.')}finally{wait(false)}
+ }
+ function reset(){choose(undefined);show('');select('');refresh(n=>n+1)}
+ async function dismiss(){
+  if(!active||!confirm('Ketepikan resit ini tanpa mencatat belanja?'))return;
+  const {error}=await db.from('garage_inbox').update({dismissed:true}).eq('photo',active.photo).select('photo').single();
+  if(error)toast.error('Tidak dapat ketepikan resit.');else reset();
+ }
+ return <>
+ <div className="action-row" style={{marginBottom:12}}>
+ {['Ambil gambar resit','Pilih dari galeri'].map((title,i)=><label key={title} className={'btn '+(i?'subtle':'primary')} style={{cursor:'pointer'}}><Camera size={18}/>{title}
+ <input hidden style={{display:'none'}} disabled={busy} type="file" accept="image/*" capture={i?undefined:'environment'} onChange={e=>{const file=e.target.files?.[0];e.target.value='';void send(file)}}/></label>)}
+ {owner&&<button className="btn subtle" disabled={busy} onClick={()=>refresh(n=>n+1)}>Resit menunggu ({queue.length}) · Muat semula</button>}
+ </div>
+ <p className="form-note" role="status">{message||'Gambar terus dihantar kepada bos selepas dipilih.'}</p>
+ {owner&&error&&<p role="alert">Senarai resit gagal dimuatkan.</p>}
+ {owner&&queue.length>0&&!active&&<div className="action-row">{queue.map(p=><button key={p.photo} disabled={busy} className="btn subtle" onClick={()=>void review(p)}>Semak · {p.display_name||'Staf'} · {dateText(p.sent_at)}</button>)}</div>}
+ {owner&&active&&<section className="operation-panel">
+ <h3>{active.display_name||'Staf'} · {dateText(active.sent_at)}</h3>
+ <a href={url} target="_blank" rel="noreferrer"><img src={url} style={{maxHeight:'45vh',maxWidth:'100%'}} alt="Buka gambar resit penuh"/></a>
+ <p className="form-note">Semak sebelum tutup kaunter. Tunai akan ditolak daripada kaunter semasa.</p>
+ {pending.length>0&&<label className="field">Padankan pendahuluan<select value={advance} onChange={e=>select(e.target.value)}><option value="">Belanja baharu</option>{pending.map(p=><option key={p.id} value={p.id}>{p.mechanic} · {p.detail} · {money(p.taken)}</option>)}</select></label>}
+ {(!advance||pending.some(p=>p.id===advance))&&<Expense key={active.photo+advance} proof={active} opened={opened} row={pending.find(p=>p.id===advance)} done={()=>{reset();done()}}/>}
+ <div className="action-row"><button className="btn subtle" onClick={reset}>Semak kemudian</button><button className="btn subtle" onClick={dismiss}>Ketepikan resit tersalah hantar</button></div>
+ </section>}
+ </>
 }
