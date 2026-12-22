@@ -30,6 +30,11 @@ async function loadDashboardSales(start:Date,end:Date){
  }
 }
 
+function SupplierDue(){
+ const [due,set]=useState<{count:number;total:number;pending:number}|null>(null);
+ useEffect(()=>{let live=true;void supabase?.rpc('supplier_due').then(({data,error})=>{if(live&&!error)set(data)});return ()=>{live=false}},[]);
+ return <a className="am-row" style={{marginBottom:16,padding:16,borderRadius:14,background:due?.count?'#54272e':'#21242d',flexWrap:'wrap'}} href={due?.count?"#purchases?due=1":"#purchases"}><span>Belum bayar supplier {due?'· '+due.count+' motor':''}{!!due?.pending&&<small>{due.pending} motor belum disemak</small>}</span><b style={{color:due?.count?'#ffb2b9':'#ffe3a3'}}>{due?money(due.total):'Semak belian'} →</b></a>
+}
 export function OwnerDashboard({name}:{name:string}){
  const [revision,setRevision]=useState(0);
  const [selected,pickMonth]=useState('');
@@ -114,6 +119,7 @@ export function OwnerDashboard({name}:{name:string}){
   {fullscreenError&&<p role="alert">Skrin penuh tidak tersedia.</p>}
   {!active?<p role="status">Memuatkan ringkasan…</p>:Object.values(active).includes(null)&&<p role="alert">Sebahagian data belum tersedia. Cuba muat semula.</p>}
   <div className="am-kpis">{metrics.map(([title,value,Icon,href,color])=><a key={title} href={href} style={{'--accent':color} as React.CSSProperties}><Icon/><div><strong>{value??'—'}</strong><small>{title}</small></div></a>)}</div>
+  <SupplierDue key={revision}/>
   <div className="am-grid"><div>
    <section className="am-chart">
     <h2><TrendingUp/>Laporan jualan<a href="#pos?tab=sales">Lihat rekod</a></h2>

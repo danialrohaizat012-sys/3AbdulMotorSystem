@@ -1,0 +1,12 @@
+.purchases .action-row{margin:12px 0;display:flex;gap:9px;align-items:center}
+.purchases .due-box{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;width:100%;text-align:left;border:1px solid #ff767660;background:#fa525217;color:#ffaaaa;border-radius:14px;padding:18px;font-weight:600;align-items:center}
+.purchases .due-box b{font-size:24px}
+.purchases small{display:block;color:#c6c8d3;margin-top:6px}
+.purchases .pay-status{border-radius:20px;padding:5px 10px;display:inline-block}
+.pay0 .pay-status{background:#54272e;color:#ffb2b9}
+.pay1 .pay-status{background:#443a25;color:#ffdb90}
+.pay2 .pay-status{background:#183f36;color:#80f2be}
+.purchases article{grid-template-columns:1fr 1.6fr 1fr 1fr 1.4fr}
+.purchases article.pay0{border-left:3px solid #ff7777;padding-left:12px}
+.purchases article .btn{white-space:normal}
+@media(max-width:1150px){.purchases article{grid-template-columns:repeat(2,minmax(0,1fr))}.purchases article>div:last-child{grid-column:1/-1}}
