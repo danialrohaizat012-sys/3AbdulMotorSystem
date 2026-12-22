@@ -16,3 +16,18 @@ test('0.833% monthly is used exactly in the flat-rate calculation',()=>{
  assert.equal(m.monthlyRateText(rate),'0.833');
  assert.equal(m.flatRateLoan(1000000,0,rate,60).interest,499800);
 });
+
+test('AEON uses the category fee once before deposit and 0.833% per month',()=>{
+ const used=m.aeonEstimate(1890000,false,100000,4);
+ assert.equal(used.financedPrice,1990000);
+ assert.equal(used.principal,1890000);
+ assert.equal(used.monthly,55119);
+ const fresh=m.aeonEstimate(1890000,true,100000,5);
+ assert.equal(fresh.financedPrice,1960000);
+ assert.equal(fresh.monthly,46494);
+ assert.equal(m.aeonEstimate(1890000,false,0,5),null);
+ assert.equal(m.aeonEstimate(1890000,true,0,6),null);
+ assert.equal(m.aeonEstimate(1890000,true,1960000,5).monthly,0);
+ assert.equal(m.aeonEstimate(1890000,true,1960001,5),null);
+ assert.equal(m.aeonEstimate(1890000,false,-1,4),null);
+});

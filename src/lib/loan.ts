@@ -22,3 +22,15 @@ export function flatRateLoan(price:number,down:number,rateBp:number,months:numbe
 export const monthlyRateText=(rateBp:number)=>(rateBp/12/100).toFixed(3).replace(/0$/,'');
 /** Parses "5.5" / "5,5" (% per year) into basis points; NaN when outside 0–30%. */
 export function parseRate(text:string){const v=Number(text.replace(',','.').trim());if(!text.trim()||!Number.isFinite(v)||v<0||v>30)return NaN;return Math.round(v*1000)/10}
+
+export function aeonEstimate(price:number,isNew:boolean,deposit:number,years:number){
+ const fee=isNew?70000:100000;
+ const financedPrice=price+fee;
+ if(!Number.isSafeInteger(price)||price<=0||!Number.isSafeInteger(deposit)||deposit<0||deposit>financedPrice||
+    !Number.isInteger(years)||years<1||years>(isNew?5:4))return null;
+ const principal=financedPrice-deposit,months=years*12;
+ // 0.833 percent per month, flat. Round total interest to cents.
+ const interest=Math.round(principal*833*months/100000);
+ const total=principal+interest;
+ return {fee,financedPrice,principal,interest,total,months,monthly:Math.round(total/months)};
+}

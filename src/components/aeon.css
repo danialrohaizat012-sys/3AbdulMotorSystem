@@ -1,0 +1,17 @@
+.aeon-box{display:grid;gap:10px;color:#22262e;background:white;border-radius:16px;font:500 14px/1.45 system-ui,sans-serif;min-width:0;font-variant-numeric:tabular-nums;color-scheme:light}
+.aeon-box .aeon-line{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 10px}
+.aeon-box .aeon-price{border-top:1px solid #dedede;padding:10px 0;font-weight:700}
+.aeon-price strong{font-size:18px}
+.aeon-box input{display:block;width:100%;background:#fff;color:#181818;font-size:18px;border:1px solid #bbc0c8;border-radius:10px;padding:11px;margin-top:5px}
+.aeon-box input[aria-invalid=true]{border-color:#ba3030}
+.aeon-buttons{display:flex;gap:6px;flex-wrap:wrap}
+.aeon-buttons button{flex:1 1 44px;background:#f5f5f6;color:#303030;border:1px solid #dedede;border-radius:10px;min-height:40px;font-size:13px}
+.aeon-buttons button[aria-pressed=true]{background:#ffcd35;border-color:#e9b20a;font-weight:800}
+.aeon-result{padding:16px;background:linear-gradient(115deg,#fff2bf,#fff9e7);border-radius:14px;color:#312608}
+.aeon-result strong{font-size:clamp(24px,5vw,34px);font-weight:800}
+.aeon-result .aeon-line{margin-top:7px;font-size:13px}
+.aeon-box small{color:#54504a;font-size:12px}
+.aeon-box a.aeon-wa{display:block;margin-top:12px;padding:12px;border-radius:12px;text-align:center;background:#107349;color:white;font-weight:700}
+.aeon-inline{margin:16px 0;background:#fff;padding:14px;border-radius:16px;color:#222}
+.aeon-inline summary{cursor:pointer;font-weight:750;padding:4px 0}
+.aeon-inline[open] summary{margin-bottom:10px}
