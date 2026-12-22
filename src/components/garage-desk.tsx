@@ -111,9 +111,9 @@ export function GarageDesk({owner,opened,reload}:{owner:boolean;opened:boolean;r
  return <section className="operation-panel">
  <PhotoInbox owner={owner} opened={opened} done={done}/>
  <div className="action-row">
- <button className={'btn '+(!view?'primary':'subtle')} onClick={()=>show('')}>Jualan servis</button>
+ <button className={'btn '+(!view?'primary':'subtle')} onClick={()=>show('')}>Resit pembelian</button>
  <button className={'btn '+(view==='out'?'primary':'subtle')} onClick={()=>show('out')}><Camera size={16}/>Belanja garaj</button>
- <a className="btn subtle" href="#pos?tab=sales&kind=garage"><Receipt size={16}/>Rekod & resit</a>
+ <a className="btn subtle" href="#pos?tab=sales&kind=garage"><Receipt size={16}/>Sejarah servis</a>
  <a className="btn subtle" href="#pos?tab=shift"><Wallet size={16}/>Buka / tutup kaunter</a>
  {owner&&<button className={'btn '+(stats?'primary':'subtle')} onClick={()=>show('report')}><ChartColumn size={16}/>Laporan garaj</button>}
  </div>

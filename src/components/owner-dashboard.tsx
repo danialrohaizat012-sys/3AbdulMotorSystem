@@ -86,7 +86,7 @@ export function OwnerDashboard({name}:{name:string}){
  const metrics=[
   ['Stok tersedia',active?.stock,Package,'#inventory','#66dbe3'],
   ['Motor terjual · bulan ini',monthly?.soldCount,Bike,'#pos?tab=sales','#b69aff'],
-  ['Servis hari ini',services?.length,Wrench,'#pos?service=1','#6ee2ae'],
+  ['Servis hari ini',services?.length,Wrench,'#pos?tab=sales&kind=garage','#6ee2ae'],
   ['Resit belum dicatat',active?.receipts,Receipt,'#accounting?tab=expenses','#f6bf68']
  ] as const;
  return <main className="am-board">
@@ -107,7 +107,7 @@ export function OwnerDashboard({name}:{name:string}){
    {([['Kutipan motor bulan ini',monthly?.vehicleReceipts,'transactions'],['Kutipan POS & garaj bulan ini',monthly?.posReceipts,'transactions'],['Untung kasar motor bulan ini',monthly?.grossProfit,'reports'],['Baki pelanggan',outstanding,'debts']] as const).map(([title,val,tab])=><a key={title} className="am-row" href={'#accounting?tab='+tab}><span>{title}</span><b>{typeof val==='number'?money(val):'—'}</b></a>)}</section>
   </div><div>
    <section><h2>Tindakan pantas</h2><div className="am-quick">
-    <a href="#pos?tab=vehicles"><Bike/>Jual motor</a><a href="#pos?service=1"><Wrench/>Jualan garaj</a>
+    <a href="#pos?tab=vehicles"><Bike/>Jual motor</a><a href="#pos?service=1"><Wrench/>Garaj</a>
     <label><Camera/>{capturing?'Menyimpan…':'Ambil gambar resit'}<input className="sr-only" type="file" accept="image/*" capture="environment" disabled={capturing} onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void capture(f)}}/></label>
     <a href="#accounting?tab=investors&add=1"><Wallet/>Tambah modal</a></div>
     {captureError&&<p role="alert">{captureError}</p>}

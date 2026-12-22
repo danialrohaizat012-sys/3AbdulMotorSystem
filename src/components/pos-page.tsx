@@ -23,7 +23,7 @@ import {PdfWhatsapp} from './pdf-whatsapp';
 import '../pos.css';
 
 type Tab='counter'|'garage'|'vehicles'|'products'|'sales'|'shift';
-const tabs:{id:Tab;label:string;icon:typeof Package}[]=[{id:'counter',label:'Jual alat ganti',icon:ShoppingCart},{id:'garage',label:'Jualan garaj',icon:Wrench},{id:'vehicles',label:'Jual motor',icon:Bike},{id:'products',label:'Stok alat ganti',icon:Package},{id:'sales',label:'Semua jualan',icon:Receipt},{id:'shift',label:'Tutup kaunter',icon:Wallet}];
+const tabs:{id:Tab;label:string;icon:typeof Package}[]=[{id:'counter',label:'Jual alat ganti',icon:ShoppingCart},{id:'garage',label:'Garaj',icon:Wrench},{id:'vehicles',label:'Jual motor',icon:Bike},{id:'products',label:'Stok alat ganti',icon:Package},{id:'sales',label:'Semua jualan',icon:Receipt},{id:'shift',label:'Tutup kaunter',icon:Wallet}];
 const errorText=(e:unknown)=>e instanceof Error?e.message:'Operasi gagal. Cuba semula.';
 
 /** A ringgit input that keeps the staff's own typing (e.g. "12.") until it parses. */
@@ -42,14 +42,13 @@ export function PosPage({staff}:{staff:StaffProfile}){
  function changeTab(next:Tab){if(!posTabs(staff).includes(next))return;setTab(next);if(location.hash!==posTabHash(next))location.hash=posTabHash(next)}
 
  const canSellVehicles=seller&&can(staff,'inventory_edit');
- const visibleTabs=posTabs(staff).map(id=>tabs.find(t=>t.id===id)!);const mainTabs=visibleTabs.filter(t=>!['products','shift'].includes(t.id));const advancedTabs=visibleTabs.filter(t=>['products','shift'].includes(t.id));
+ const visibleTabs=posTabs(staff).filter(id=>tab!=='garage'||(id!=='counter'&&id!=='products')).map(id=>tabs.find(t=>t.id===id)!);const mainTabs=visibleTabs.filter(t=>!['products','shift'].includes(t.id));const advancedTabs=visibleTabs.filter(t=>['products','shift'].includes(t.id));
  return <main className="workspace pos-workspace"><Toaster richColors position="top-center"/>
-  <div className="pos-top"><div><h1>{tabs.find(t=>t.id===tab)?.label||'Jualan'}<span className="yellow-period">.</span></h1><p className="muted">{shift?'Kaunter dibuka':'Kaunter dibuka secara automatik ketika jualan pertama.'}</p></div>
+  <div className="pos-top"><div><h1>{tabs.find(t=>t.id===tab)?.label||'Jualan'}<span className="yellow-period">.</span></h1><p className="muted">{tab==='garage'?'Resit pembelian dan belanja kedai':shift?'Kaunter dibuka':'Kaunter dibuka secara automatik ketika jualan pertama.'}</p></div>
    <div className="simple-account-tabs"><nav className="pos-tabs" aria-label="Bahagian jualan">{mainTabs.map(t=><button key={t.id} aria-pressed={tab===t.id} className={tab===t.id?'active':''} onClick={()=>changeTab(t.id)}><t.icon size={18}/><span>{t.label}</span></button>)}</nav>{advancedTabs.length>0&&<select aria-label="Fungsi kaunter lain" value={advancedTabs.some(t=>t.id===tab)?tab:''} onChange={e=>{if(e.target.value)changeTab(e.target.value as Tab)}}><option value="">Fungsi lain</option>{advancedTabs.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select>}</div></div>
   {error&&<div className="error-banner" role="alert"><span>{error}</span><button className="btn subtle" onClick={()=>void reload()}><RefreshCw size={16}/>Cuba semula</button></div>}
   {tab==='counter'&&seller&&<Counter key="counter" saleType="counter" products={products} loading={loading} manager={manager} onSold={sale=>{void reload();setJustSold(sale.id);setOpenSale(sale)}} onStale={reload}/>}
   {tab==='garage'&&seller&&<GarageDesk owner={staff.role==='owner'} opened={!!shift} reload={reload}/>}
-  {tab==='garage'&&seller&&<Counter key="garage" saleType="service" products={products} loading={loading} manager={manager} onSold={sale=>{void reload();setJustSold(sale.id);setOpenSale(sale)}} onStale={reload}/>}
   {tab==='vehicles'&&canSellVehicles&&<CounterVehicles staff={staff}/>}
   {tab==='products'&&<Products products={products} loading={loading} manager={manager} onChanged={reload}/>}
   {tab==='sales'&&<Sales onOpen={setOpenSale} showVehicleSales={canAccess(staff,'inventory')}/>}
