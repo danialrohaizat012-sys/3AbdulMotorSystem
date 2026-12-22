@@ -1,0 +1,35 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import ts from 'typescript';
+const transpile=name=>ts.transpileModule(readFileSync(new URL('../src/lib/'+name+'.ts',import.meta.url),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText;
+const uri=code=>'data:text/javascript;base64,'+Buffer.from(code).toString('base64');
+const source=transpile('admin-navigation').replace("'./staff'",JSON.stringify(uri(transpile('staff'))));
+const {adminLinks,posTabForHash,activeSection,posTabs,posTabHash}=await import(uri(source));
+const owner={id:'owner',role:'owner',enabled:true,must_change_password:false,permissions:{}};
+const staff={...owner,role:'both',permissions:{inventory_edit:true,pos_sell:true}};
+test('owner has all main links, staff receives only permitted operational links',()=>{
+ assert.ok(adminLinks(owner).some(l=>l.id==='accounting'));
+ assert.ok(adminLinks(owner).some(l=>l.id==='staff'));
+ const ids=adminLinks(staff).map(l=>l.id);
+ assert.deepEqual(ids,['inventory','vehicles','garage','sales','catalogue']);
+ assert.equal(adminLinks({...staff,permissions:{...staff.permissions,accounting_view:true}}).find(l=>l.id==='accounting').href,'#accounting');
+});
+test('POS opens motor sales for authorised staff and honours legacy and explicit deep links',()=>{
+ assert.equal(posTabForHash('#pos',owner),'vehicles');
+ assert.equal(posTabForHash('#pos?service=1',staff),'garage');
+ assert.equal(posTabForHash('#pos?tab=sales',staff),'sales');
+ assert.equal(posTabForHash('#pos?sale=12',staff),'sales');
+ assert.equal(activeSection('#pos?tab=vehicles',owner),'vehicles');
+ assert.equal(activeSection('#pos?service=1',owner),'garage');
+ assert.equal(posTabHash('garage'),'#pos?service=1');
+});
+test('staff without inventory edit cannot open vehicle sales and managers retain advanced options',()=>{
+ const cashier={...staff,role:'garage',permissions:{pos_sell:true}};
+ assert.equal(posTabForHash('#pos?tab=vehicles',cashier),'garage');
+ assert.ok(!posTabs(cashier).includes('vehicles'));
+ const manager={...staff,permissions:{pos_manage:true}};
+ assert.deepEqual(posTabs(manager),['sales','products']);
+ assert.equal(posTabForHash('#pos?service=1',manager),'sales');
+ assert.equal(adminLinks({...staff,enabled:false}).filter(l=>l.id!=='catalogue').length,0);
+});

@@ -58,6 +58,7 @@ export async function captureReceipt(file:File){
    throw Error('Gambar resit belum dapat disimpan. Cuba semula.');
   }
  }
+ return {id,storage_path:path,original_name:file.name.slice(0,180)||'Resit',created_at:new Date().toISOString()} as ReceiptDraft;
 }
 export async function postReceiptDraft(id:string,input:EntryInput){
  const {error}=await client().rpc('accounting_post_receipt',{p_id:id,p_data:input});
