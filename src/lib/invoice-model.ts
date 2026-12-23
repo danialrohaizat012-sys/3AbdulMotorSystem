@@ -54,6 +54,10 @@ export function buildInvoice(record:Vehicle|Job,payments:Payment[],type:DocType,
  const subject=vehicle?{title:'Butiran motosikal',lines:[record.brand+' '+record.model+' ('+record.year+')',record.plate?'No. plat: '+record.plate:'',record.chassis?'No. casis: '+record.chassis:'','No. stok: '+ref].filter(Boolean)}
   :{title:'Butiran servis',lines:[record.bike+(record.plate?' · '+record.plate:''),record.mileage?'Odometer: '+record.mileage.toLocaleString('ms-MY')+' km':'','Mekanik: '+(clean(record.mechanic)||'—'),'Status kerja: '+jobStatuses[record.status],'No. job: '+ref].filter(Boolean)};
  const notes:{title:string;text:string}[]=[];
+ if(vehicle&&record.saleLoan){
+  const l=record.saleLoan;
+  notes.push({title:'Pembiayaan · '+l.lender,text:'Deposit '+money(l.deposit)+' · Pinjaman '+money(l.principal)+' · Kadar rata '+l.rate+'% sebulan · Anggaran '+money(l.monthly)+' × '+l.months+' bulan'});
+ }
  if(!vehicle&&clean(record.complaint))notes.push({title:'Aduan / kerja diminta',text:clean(record.complaint)});
  if(!vehicle&&type==='estimate')notes.push({title:'Persetujuan pelanggan',text:record.estimateStatus==='approved'?clean(record.approvalNote):'Belum direkodkan. Kerja bermula selepas pelanggan bersetuju dengan anggaran ini.'});
  if(!vehicle&&record.status==='collected'&&record.paid<amount&&clean(record.creditReason))notes.push({title:'Serahan dengan baki (diluluskan owner)',text:clean(record.creditReason)});

@@ -91,7 +91,7 @@ function CounterVehicles({staff}:{staff:StaffProfile}){
   {error&&<p className="form-error" role="alert">{error}</p>}
   {!loading&&!error&&shown.length===0&&<p className="muted">Tiada stok motosikal yang sepadan.</p>}
   {!loading&&<div className="pos-product-list">{shown.map(v=><button type="button" className="pos-product-row" key={v.id} onClick={()=>setSelected(v)}>
-   <span><b>{v.brand} {v.model}</b><small>{vehicleId(v.id,v.stockNo)}{v.plate?' · '+v.plate:''} · {v.status==='reserved'?'Ditempah':'Tersedia'}</small></span>
+   <span><b>{v.brand} {v.model}</b><small>{vehicleId(v.id,v.stockNo)}{v.plate?' · '+v.plate:''} · {v.saleLoan?'Menunggu pembiaya · '+v.saleLoan.lender:v.status==='reserved'?'Ditempah':'Tersedia'}</small></span>
    <strong>{money(v.price-v.paid)}</strong>
   </button>)}</div>}
   {selected&&<VehicleSaleDialog vehicle={selected} staff={staff} onClose={()=>setSelected(null)} onDone={reload}/>}
