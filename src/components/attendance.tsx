@@ -4,7 +4,7 @@ import {supabase} from '../lib/supabase';
 import type {StaffProfile} from '../lib/staff';
 import {todayKL} from '../lib/accounting-model';
 import './leave.css';
-type Data={cutoff:number;ready:boolean;site?:{lat:number;lng:number};logs:(Late&{name:string;day:string;start:string;end:string|null;mine:boolean})[]};
+type Data={cutoff:number;ready:boolean;site?:{lat:number;lng:number};logs:(Late&{person:string;name:string;day:string;start:string;end:string|null;mine:boolean})[]};
 const clock=(date:string|null)=>date?new Date(date).toLocaleTimeString('en-GB',{timeZone:'Asia/Kuala_Lumpur',hour:'2-digit',minute:'2-digit'}):'Belum keluar';
 async function locate(){
  if(!navigator.geolocation)throw Error('Telefon tidak menyokong lokasi.');
@@ -164,7 +164,35 @@ export function Attendance({staff}:{staff:StaffProfile}){
  <section className="operation-panel"><h2>{owner?'Rekod semua staf':'Rekod saya'}</h2>
  <div className="action-row"><input aria-label="Bulan" type="month" value={month} disabled={busy} onChange={e=>{if(e.target.value)pick(e.target.value)}}/>
  <button className="btn subtle" disabled={busy} onClick={()=>void run(()=>read())}>Muat semula</button></div>
+ {owner&&message&&<p role="status">{message}</p>}
  {data&&!data.logs.length&&<p>Tiada rekod bulan ini.</p>}
- {data?.logs.map((r,i)=><div key={i} className="leave-line"><b>{r.name}</b><span>{r.day}</span><span>Masuk {clock(r.start)} · {r.end?'Keluar ':''}{clock(r.end)}</span><LateAlert row={r}/></div>)}
+ {data?.logs.map(r=><div key={[r.person,r.day,r.start,r.end,r.reason].join("|")} className="leave-line"><b>{r.name}</b><span>{r.day}</span><span>Masuk {clock(r.start)} · {r.end?'Keluar ':''}{clock(r.end)}</span><LateAlert row={r}/>{owner&&<ChangeRecord row={r} busy={busy} save={(op,changes)=>run(async()=>{const {error}=await supabase!.rpc("am_clock_change",{op,original:r,changes});if(error)throw Error(error.code==="P0001"?error.message:"Gagal mengubah rekod. Muat semula untuk semak.");const next=changes.day?.slice(0,7);if(next&&next!==month)pick(next);else await read();say(op==="edit"?"Rekod dikemas kini.":"Rekod dibuang.")})}/>}</div>)}
  </section></main>
+}
+
+function ChangeRecord({row,busy,save}:{row:Data['logs'][number];busy:boolean;save:(op:'edit'|'remove',changes:Record<string,string>)=>Promise<void>}){
+ const [editing,edit]=useState(false);
+ const [start,setStart]=useState(clock(row.start));
+ const late=start>'09:30';
+ return <div style={{width:'100%'}}>
+ {!editing?<div className="action-row">
+ <button className="btn subtle" disabled={busy} onClick={()=>{setStart(clock(row.start));edit(true)}}>Edit</button>
+ <button className="btn subtle" style={{color:'#ff9b9b'}} disabled={busy} onClick={()=>{
+ if(confirm('Buang rekod kehadiran '+row.name+' pada '+row.day+' (masuk '+clock(row.start)+')? Rekod ini akan dikeluarkan daripada laporan.'))void save('remove',{});
+ }}>Buang</button>
+ </div>:<form onSubmit={e=>{
+ e.preventDefault();
+ const f=new FormData(e.currentTarget);
+ void save('edit',{day:String(f.get('day')),start,end:String(f.get('end')||''),reason:String(f.get('reason')||'').trim()});
+ }}>
+ <fieldset disabled={busy} className="form-grid">
+ <label className="field">Tarikh<input type="date" name="day" required defaultValue={row.day} max={todayKL()}/></label>
+ <label className="field">Masuk<input type="time" value={start} required onChange={e=>setStart(e.target.value)}/></label>
+ <label className="field">Keluar (kosong jika belum keluar)<input type="time" name="end" min={start} defaultValue={row.end?clock(row.end):''}/></label>
+ <label className="field" style={{display:late?'grid':'none'}}>Sebab lewat (wajib)<textarea name="reason" maxLength={300} required={late} defaultValue={row.reason||''}/></label>
+ </fieldset>
+ <div className="action-row"><button className="btn primary" disabled={busy}>Simpan</button>
+ <button type="button" className="btn subtle" disabled={busy} onClick={()=>edit(false)}>Batal</button></div>
+ </form>}
+ </div>
 }
