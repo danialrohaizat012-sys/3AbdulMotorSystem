@@ -31,21 +31,22 @@ const errorText=(e:unknown)=>e instanceof Error?e.message:'Operasi gagal. Cuba s
 function MoneyInput({label,value,onChange,autoFocus=false,placeholder='0.00'}:{label:string;value:number|null;onChange:(cents:number|null)=>void;autoFocus?:boolean;placeholder?:string}){const [text,setText]=useState(value===null?'':(value/100).toFixed(2));const last=useRef(value);useEffect(()=>{if(value!==last.current){last.current=value;setText(value===null?'':(value/100).toFixed(2))}},[value]);return <Field label={label}><input inputMode="decimal" autoFocus={autoFocus} placeholder={placeholder} value={text} onChange={e=>{setText(e.target.value);const v=e.target.value.trim()===''?null:parseRinggit(e.target.value);if(v===null||!Number.isNaN(v)){last.current=v;onChange(v)}}}/></Field>}
 
 export function PosPage({staff}:{staff:StaffProfile}){
+ const motorOnly=staff.role==='inventory';
  const owner=staff.role==='owner';const manager=can(staff,'pos_manage');const seller=can(staff,'pos_sell');
  // #pos?service=1 (from the old Garage page) opens the garage tab directly.
  const [tab,setTab]=useState<Tab>(()=>posTabForHash(location.hash,staff));
  const [products,setProducts]=useState<PosProduct[]>([]);const [loading,setLoading]=useState(true);const [error,setError]=useState('');
  const [shift,setShift]=useState<PosShift|null>(null);
  const [openSale,setOpenSale]=useState<PosSale|null>(null);const [justSold,setJustSold]=useState<number|null>(null);
- const reload=useCallback(async()=>{setLoading(true);try{const [p,s]=await Promise.all([loadProducts(),loadOpenShift()]);setProducts(p);setShift(s);setError('')}catch(e){setError(errorText(e))}finally{setLoading(false)}},[]);
+ const reload=useCallback(async()=>{if(motorOnly){setLoading(false);return}setLoading(true);try{const [p,s]=await Promise.all([loadProducts(),loadOpenShift()]);setProducts(p);setShift(s);setError('')}catch(e){setError(errorText(e))}finally{setLoading(false)}},[motorOnly]);
  useEffect(()=>{void reload()},[reload]);
- useEffect(()=>{let live=true;const sync=()=>{if(!location.hash.startsWith('#pos'))return;setTab(posTabForHash(location.hash,staff));const id=Number(new URLSearchParams(location.hash.split('?')[1]||'').get('sale'));if(Number.isInteger(id)&&id>0)void loadSale(id).then(s=>{if(live)setOpenSale(s)}).catch(e=>toast.error(errorText(e)));else{setOpenSale(null);setJustSold(null)}};sync();window.addEventListener('hashchange',sync);return()=>{live=false;window.removeEventListener('hashchange',sync)}},[staff.id,staff.version]);
+ useEffect(()=>{let live=true;const sync=()=>{if(!location.hash.startsWith('#pos'))return;setTab(posTabForHash(location.hash,staff));const id=Number(new URLSearchParams(location.hash.split('?')[1]||'').get('sale'));if(!motorOnly&&Number.isInteger(id)&&id>0)void loadSale(id).then(s=>{if(live)setOpenSale(s)}).catch(e=>toast.error(errorText(e)));else{setOpenSale(null);setJustSold(null)}};sync();window.addEventListener('hashchange',sync);return()=>{live=false;window.removeEventListener('hashchange',sync)}},[staff.id,staff.version]);
  function changeTab(next:Tab){if(!posTabs(staff).includes(next))return;setTab(next);if(location.hash!==posTabHash(next))location.hash=posTabHash(next)}
 
  const canSellVehicles=seller&&can(staff,'inventory_edit');
  const visibleTabs=posTabs(staff).filter(id=>tab!=='garage'||(id!=='counter'&&id!=='products')).map(id=>tabs.find(t=>t.id===id)!);const mainTabs=visibleTabs.filter(t=>!['products','shift'].includes(t.id));const advancedTabs=visibleTabs.filter(t=>['products','shift'].includes(t.id));
  return <main className="workspace pos-workspace"><Toaster richColors position="top-center"/>
-  <div className="pos-top"><div><h1>{tabs.find(t=>t.id===tab)?.label||'Jualan'}<span className="yellow-period">.</span></h1><p className="muted">{tab==='garage'?'Resit pelanggan, pembelian kedai dan laporan':shift?'Kaunter dibuka':'Kaunter dibuka secara automatik ketika jualan pertama.'}</p></div>
+  <div className="pos-top"><div><h1>{tabs.find(t=>t.id===tab)?.label||'Jualan'}<span className="yellow-period">.</span></h1><p className="muted">{motorOnly?'Jualan kedai motor':tab==='garage'?'Resit pelanggan, pembelian kedai dan laporan':shift?'Kaunter dibuka':'Kaunter dibuka secara automatik ketika jualan pertama.'}</p></div>
    <div className="simple-account-tabs"><nav className="pos-tabs" aria-label="Bahagian jualan">{mainTabs.map(t=><button key={t.id} aria-pressed={tab===t.id} className={tab===t.id?'active':''} onClick={()=>changeTab(t.id)}><t.icon size={18}/><span>{t.label}</span></button>)}</nav>{advancedTabs.length>0&&<select aria-label="Fungsi kaunter lain" value={advancedTabs.some(t=>t.id===tab)?tab:''} onChange={e=>{if(e.target.value)changeTab(e.target.value as Tab)}}><option value="">Fungsi lain</option>{advancedTabs.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select>}</div></div>
   {error&&<div className="error-banner" role="alert"><span>{error}</span><button className="btn subtle" onClick={()=>void reload()}><RefreshCw size={16}/>Cuba semula</button></div>}
   {tab==='counter'&&seller&&<Counter key="counter" saleType="counter" products={products} loading={loading} manager={manager} onSold={sale=>{void reload();setJustSold(sale.id);setOpenSale(sale)}} onStale={reload}/>}
@@ -54,7 +55,7 @@ export function PosPage({staff}:{staff:StaffProfile}){
   </GarageDesk>}
   {tab==='vehicles'&&canSellVehicles&&<CounterVehicles staff={staff}/>}
   {tab==='products'&&<Products products={products} loading={loading} manager={manager} onChanged={reload}/>}
-  {tab==='sales'&&<Sales owner={owner} onOpen={setOpenSale} showVehicleSales={canAccess(staff,'inventory')}/>}
+  {tab==='sales'&&<Sales motorOnly={motorOnly} owner={owner} onOpen={setOpenSale} showVehicleSales={canAccess(staff,'inventory')}/>}
   {tab==='shift'&&seller&&<ShiftPanel shift={shift} onChanged={reload}/>}
   {openSale&&<SaleDialog fresh={justSold===openSale.id&&openSale.status==='completed'} sale={openSale} owner={owner} onClose={()=>{setOpenSale(null);setJustSold(null);if(location.hash.includes('sale='))location.hash=posTabHash(tab)}} onChanged={s=>{setOpenSale(s);void reload()}}/>}
  </main>;
@@ -206,7 +207,7 @@ function StockDialog({product,kind,onClose,onSaved}:{product:PosProduct;kind:'re
 
 const dayStart=(iso:string)=>new Date(iso+'T00:00:00+08:00');
 const todayKL=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kuala_Lumpur'});
-function Sales({onOpen,showVehicleSales,owner}:{owner:boolean;onOpen:(s:PosSale)=>void;showVehicleSales:boolean}){
+function Sales({onOpen,showVehicleSales,owner,motorOnly}:{motorOnly:boolean;owner:boolean;onOpen:(s:PosSale)=>void;showVehicleSales:boolean}){
  const [vehicleSales,setVehicleSales]=useState<VehicleSaleRow[]>([]);
  const latestLoad=useRef(0);
  const [day,setDay]=useState(todayKL());const [sales,setSales]=useState<PosSale[]>([]);const [found,setFound]=useState<PosSale[]|null>(null);const [hq,setHq]=useState('');const [searching,setSearching]=useState(false);
@@ -216,16 +217,16 @@ function Sales({onOpen,showVehicleSales,owner}:{owner:boolean;onOpen:(s:PosSale)
   setLoading(true);setError('');setSales([]);setVehicleSales([]);
   const from=dayStart(day);const to=new Date(from.getTime()+86400000);
   const [counter,motors]=await Promise.allSettled([
-   loadSales(from,to),showVehicleSales?loadVehicleSales(from,to):Promise.resolve([]),
+   motorOnly?Promise.resolve([]):loadSales(from,to),showVehicleSales?loadVehicleSales(from,to):Promise.resolve([]),
   ]);
   if(revision!==latestLoad.current)return;
   if(counter.status==='fulfilled')setSales(counter.value);
   if(motors.status==='fulfilled')setVehicleSales(motors.value);
   setError([counter,motors].flatMap(result=>result.status==='rejected'?[errorText(result.reason)]:[]).join(' '));
   setLoading(false);
- },[day,showVehicleSales]);
+ },[day,showVehicleSales,motorOnly]);
  useEffect(()=>{void load();return()=>{latestLoad.current++}},[load]);
- const [kind,setKind]=useState<'all'|'counter'|'garage'|'motor'>(location.hash.includes('kind=garage')?'garage':'all');
+ const [kind,setKind]=useState<'all'|'counter'|'garage'|'motor'>(motorOnly?'motor':location.hash.includes('kind=garage')?'garage':'all');
  const posKind=(s:PosSale)=>s.saleType==='service'?'garage':'counter';
  const salesShown=sales.filter(s=>kind==='all'||kind===posKind(s));const motorsShown=kind==='all'||kind==='motor'?vehicleSales:[];
  const done=salesShown.filter(s=>s.status==='completed');
@@ -240,9 +241,9 @@ function Sales({onOpen,showVehicleSales,owner}:{owner:boolean;onOpen:(s:PosSale)
  return <section>
   <div className="filters"><Field label="Tarikh"><input type="date" value={day} max={todayKL()} onChange={e=>e.target.value&&setDay(e.target.value)}/></Field><div className="search"><Search size={18}/><input aria-label="Cari jualan" placeholder="No. stok, plat, pelanggan atau seller…" value={query} onChange={e=>setQuery(e.target.value)}/></div><button className="btn subtle" disabled={loading} onClick={()=>void load()}><RefreshCw size={16}/>Muat semula</button></div>
   <div className="stats pos-stats"><div className="stat"><div><span>Bil. jualan</span><Receipt size={18}/></div><strong>{loading?'—':done.length+motorsShown.length}</strong></div><div className="stat"><div><span>Jumlah jualan</span><Banknote size={18}/></div><strong>{loading?'—':money(done.reduce((s,x)=>s+x.total,0)+motorsShown.reduce((s,v)=>s+v.price,0))}</strong></div><div className="stat"><div><span>Dibatalkan</span><X size={18}/></div><strong>{loading?'—':salesShown.length-done.length}</strong></div></div>
-  <div className="pos-chips" role="group" aria-label="Jenis jualan">{([['all','Semua'],['counter','Alat ganti'],['garage','Garaj'],...(showVehicleSales?[['motor','Motor']]:[])] as [typeof kind,string][]).map(([k,l])=><button key={k} aria-pressed={kind===k} className={kind===k?'active':''} onClick={()=>setKind(k)}>{l}</button>)}</div>
+  {!motorOnly&&<><div className="pos-chips" role="group" aria-label="Jenis jualan">{([['all','Semua'],['counter','Alat ganti'],['garage','Garaj'],...(showVehicleSales?[['motor','Motor']]:[])] as [typeof kind,string][]).map(([k,l])=><button key={k} aria-pressed={kind===k} className={kind===k?'active':''} onClick={()=>setKind(k)}>{l}</button>)}</div>
   <form className="operation-panel pos-history-search" onSubmit={searchHistory}><h3><Wrench size={17}/>Sejarah servis motosikal</h3><div className="search"><Search size={18}/><input aria-label="Cari sejarah servis" placeholder="No. plat, telefon atau nama pelanggan…" value={hq} onChange={e=>setHq(e.target.value)}/></div><button className="btn subtle" disabled={searching||hq.trim().length<2}>{searching?'Mencari…':'Cari'}</button>
-   {found&&(found.length?<div className="pos-product-list">{found.map(s=><button type="button" key={s.id} className="pos-product-row pos-sale-row" onClick={()=>void loadSale(s.id).then(onOpen).catch(err=>toast.error(errorText(err)))}><div><b>{s.plate} · {s.bike||'—'}</b><small>{dateText(s.createdAt)} · {receiptNo(s.id)}{s.mileage?' · '+s.mileage.toLocaleString('ms-MY')+' km':''}{s.workNotes?' · '+s.workNotes:''}</small></div><div className="pos-row-stock"><span>{s.mechanic||''}</span><strong>{money(s.total)}</strong></div></button>)}</div>:<p className="muted">Tiada rekod servis dijumpai.</p>)}</form>
+   {found&&(found.length?<div className="pos-product-list">{found.map(s=><button type="button" key={s.id} className="pos-product-row pos-sale-row" onClick={()=>void loadSale(s.id).then(onOpen).catch(err=>toast.error(errorText(err)))}><div><b>{s.plate} · {s.bike||'—'}</b><small>{dateText(s.createdAt)} · {receiptNo(s.id)}{s.mileage?' · '+s.mileage.toLocaleString('ms-MY')+' km':''}{s.workNotes?' · '+s.workNotes:''}</small></div><div className="pos-row-stock"><span>{s.mechanic||''}</span><strong>{money(s.total)}</strong></div></button>)}</div>:<p className="muted">Tiada rekod servis dijumpai.</p>)}</form></>}
   {error&&<p className="form-error" role="alert">{error}</p>}
   <div className="pos-product-list">{shown.map(row=>{if(row.kind==='motor'){
    const v=row.v;

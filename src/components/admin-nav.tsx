@@ -20,7 +20,7 @@ export function AdminNav({staff,hash,onLogout}:{staff:StaffProfile;hash:string;o
       if(!items.length)return null;
       return <Fragment key={title}><span className="shop-category">{title}</span>
        {items.map(l=>{const Icon=icons[l.id];return <a onClick={()=>setOpen(false)} href={l.href} key={l.id} aria-current={active===l.id?'page':undefined} className={active===l.id?'active':''}><Icon size={18}/><span>{l.id==='transport'?'Rekod transport':l.id==='garage'?'Kaunter garaj':l.label}</span></a>})}
-       {title==='3 Abdul Garage'&&links.some(l=>l.id==='sales')&&<a href="#pos?tab=sales&kind=garage" onClick={()=>setOpen(false)}><Receipt size={18}/>Rekod servis</a>}
+       {title==='3 Abdul Garage'&&staff.role!=='inventory'&&links.some(l=>l.id==='sales')&&<a href="#pos?tab=sales&kind=garage" onClick={()=>setOpen(false)}><Receipt size={18}/>Rekod servis</a>}
        {title==='Jualan & kewangan'&&staff.role==='owner'&&<a href="#accounting?tab=investors" onClick={()=>setOpen(false)}><Wallet size={18}/>Pemodal</a>}
       </Fragment>
     })}</nav>

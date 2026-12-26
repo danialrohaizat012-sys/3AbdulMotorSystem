@@ -9,7 +9,7 @@ export function adminLinks(staff:StaffProfile){
     {id:'inventory' as const,label:'Inventori',href:'#inventory',visible:canAccess(staff,'inventory')},
     {id:'purchases' as const,label:'Belian Stok',href:'#purchases',visible:owner},
     {id:'vehicles' as const,label:'Jual motor',href:'#pos?tab=vehicles',visible:pos&&seller&&can(staff,'inventory_edit')},
-    {id:'garage' as const,label:'Garaj',href:'#pos?service=1',visible:pos&&seller},
+    {id:'garage' as const,label:'Garaj',href:'#pos?service=1',visible:pos&&seller&&canAccess(staff,'garage')},
     {id:'transport' as const,label:'3 Abdul Transport',href:'#transport',visible:owner},
     {id:'sales' as const,label:'Rekod jualan',href:'#pos?tab=sales',visible:pos},
     {id:'attendance' as const,label:'Kehadiran',href:'#attendance',visible:canAccess(staff,'attendance')},
@@ -23,6 +23,8 @@ export function adminLinks(staff:StaffProfile){
 export type PosTab='counter'|'garage'|'vehicles'|'products'|'sales'|'shift';
 export function posTabs(staff:StaffProfile):PosTab[]{
   const seller=can(staff,'pos_sell'), vehicles=seller&&can(staff,'inventory_edit');
+  if(staff.role==='inventory')return vehicles?['vehicles','sales']:['sales'];
+  if(staff.role==='garage')return seller?['garage','sales','shift']:['sales'];
   return [...(vehicles?['vehicles' as const]:[]),...(seller?['garage','counter'] as const:[]),'sales','products',...(seller?['shift' as const]:[])];
 }
 export function posTabForHash(hash:string,staff:StaffProfile):PosTab{

@@ -60,3 +60,13 @@ test('staff start on their own dashboard even without POS access',()=>{
  assert.ok(!adminLinks({...basic,enabled:false}).some(x=>x.id==='dashboard'));
  assert.equal(adminLinks(owner)[0].label,'Dashboard');
 });
+test('single operation roles cannot open the other counter via links or hashes',()=>{
+ const motor={...staff,role:'inventory',permissions:{...staff.permissions,pos_manage:true}};
+ const garage={...staff,role:'garage'};
+ assert.deepEqual(posTabs(motor),['vehicles','sales']);
+ assert.deepEqual(posTabs(garage),['garage','sales','shift']);
+ assert.equal(posTabForHash('#pos?service=1',motor),'vehicles');
+ assert.equal(posTabForHash('#pos?tab=vehicles',garage),'garage');
+ assert.ok(!adminLinks(motor).some(l=>l.id==='garage'));
+ assert.ok(!adminLinks(garage).some(l=>['inventory','vehicles','purchases'].includes(l.id)));
+});
