@@ -1,0 +1,7 @@
+.leave-page .action-row,.leave-line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.leave-page .action-row{margin:10px 0}
+.leave-page fieldset{border:0;padding:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+.leave-page input,.leave-page select{color-scheme:dark;color:white;background:#101621;border:1px solid #ffffff33;border-radius:10px;padding:11px;max-width:100%;min-width:0}
+.leave-line{justify-content:space-between;border-top:1px solid #ffffff20;padding:14px 0;overflow-wrap:anywhere}
+.leave-line small{display:block;color:#c3cad7;margin:4px 0}
+.leave-page .leave-msg:not(:empty){position:sticky;top:8px;z-index:3;background:#45371d;color:#ffe9b2;padding:12px;border-radius:12px}

@@ -1,10 +1,10 @@
 import {useState} from 'react';
 import {Sheet,SheetContent,SheetTrigger,SheetTitle,SheetDescription} from './ui/sheet';
-import {ShoppingBag,Truck,Menu,LayoutDashboard,Package,Bike,Wrench,Receipt,BookOpen,Wallet,Users,LogOut} from 'lucide-react';
+import {CalendarDays,ShoppingBag,Truck,Menu,LayoutDashboard,Package,Bike,Wrench,Receipt,BookOpen,Wallet,Users,LogOut} from 'lucide-react';
 import {adminLinks,activeSection} from '../lib/admin-navigation';
 import type {StaffProfile} from '../lib/staff';
 import type {AdminSection} from '../lib/admin-navigation';
-const icons:Record<AdminSection,typeof Bike>={purchases:ShoppingBag,transport:Truck,dashboard:LayoutDashboard,inventory:Package,vehicles:Bike,garage:Wrench,sales:Receipt,catalogue:BookOpen,accounting:Wallet,staff:Users};
+const icons:Record<AdminSection,typeof Bike>={leave:CalendarDays,purchases:ShoppingBag,transport:Truck,dashboard:LayoutDashboard,inventory:Package,vehicles:Bike,garage:Wrench,sales:Receipt,catalogue:BookOpen,accounting:Wallet,staff:Users};
 export function AdminNav({staff,hash,onLogout}:{staff:StaffProfile;hash:string;onLogout:()=>void}){
   const links=adminLinks(staff),active=activeSection(hash,staff);
   const [open,setOpen]=useState(false);
