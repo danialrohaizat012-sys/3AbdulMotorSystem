@@ -51,7 +51,14 @@ export function Attendance({staff}:{staff:StaffProfile}){
  const [people,list]=useState<Person[]>([]),[hint,guide]=useState('');
  useEffect(()=>()=>{const v=stream.current;v?.getTracks().forEach(t=>t.stop())},[]);
  const stream=useRef<MediaStream|null>(null);
- async function scan(person?:Person){
+ const [current,setCurrent]=useState<Data>();
+ const today=current?.logs.find(r=>r.mine&&r.day===todayKL());
+ const locked=busy||!data?.ready||!current||!people.some(p=>p.id===staff.id&&p.registered);
+ async function scan(direction:'in'|'out'|'register',person?:Person){
+  if(direction==='out'){
+   const early=Number(new Intl.DateTimeFormat('en-GB',{hour:'2-digit',hourCycle:'h23',timeZone:'Asia/Kuala_Lumpur'}).format(new Date()))<18;
+   if(!confirm((early?'Balik awal sebelum 6 petang? ':'Rekod keluar sekarang? ')+'Selepas imbasan berjaya, kehadiran hari ini ditutup.'))return;
+  }
   if(person&&!confirm('Daftar '+person.name+'? Pastikan staf hadir dan memberi persetujuan untuk simpan ciri muka bagi tujuan kehadiran.'))return;
   try{
    guide('Memuatkan pengimbas…');await models();
@@ -62,7 +69,10 @@ export function Attendance({staff}:{staff:StaffProfile}){
    guide('Menyemak lokasi…');
    const gps=await locate();
    const challenge=person?null:await call('begin',gps);
-   if(challenge?.direction==='out'&&!confirm('Rekod keluar sekarang?'))return;
+   if(!person&&challenge.direction!==direction){
+    await read();
+    throw Error('Status hari ini berubah. Semak semula butang masuk dan keluar.');
+   }
    guide('Pandang lurus ke kamera · satu muka sahaja');
    const front=(await sample(v,0)).vector;
    if(person){
@@ -92,7 +102,10 @@ export function Attendance({staff}:{staff:StaffProfile}){
  async function read(site?:Awaited<ReturnType<typeof locate>>){
   const result=await supabase!.rpc('am_attendance_view',{p_action:site?'site':'read',p:{day:month+'-01',...site}});
   if(result.error)throw Error(result.error.code==='P0001'?result.error.message:'Gagal memuatkan kehadiran.');
-  list(await call('list'));set(result.data);
+  const day=todayKL();
+  const latest=month===day.slice(0,7)?result:await supabase!.rpc('am_attendance_view',{p_action:'read',p:{day}});
+  if(latest.error)throw Error('Gagal menyemak rekod hari ini. Muat semula.');
+  list(await call('list'));setCurrent(latest.data);set(result.data);
  }
  useEffect(()=>{set(undefined);void run(()=>read())},[month]);
  async function configure(){
@@ -112,13 +125,21 @@ export function Attendance({staff}:{staff:StaffProfile}){
  <small>Kamera dan lokasi digunakan semasa imbasan sahaja. Sistem menyimpan ciri muka untuk padanan serta masa kehadiran. Tiada foto disimpan. Hubungi pemilik untuk memadam ciri muka.</small>
  <div hidden={!hint} style={{textAlign:'center'}}><h3 role="status">{hint}</h3>
  <video muted playsInline ref={video} style={{width:'100%',maxWidth:380,maxHeight:'46vh',transform:'scaleX(-1)',borderRadius:18}}/></div>
- <div className="action-row">
- <button className="btn primary" disabled={busy||!data?.ready||!people.find(p=>p.id===staff.id)?.registered} onClick={()=>void run(()=>scan())}>Imbas muka · Masuk / Keluar</button>
- {!busy&&data&&!people.find(p=>p.id===staff.id)?.registered&&<span>Daftar muka dengan pemilik dahulu.</span>}</div>
- {owner&&<details><summary>Urus pendaftaran muka staf</summary>
+ {current&&<p><b>Hari ini</b> · {today?'Masuk '+clock(today.start)+(today.end?' · Keluar '+clock(today.end):' · Belum keluar'):'Belum masuk'}</p>}
+ <div style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:10,margin:'14px 0'}}>
+ {(['in','out'] as const).map(d=>{
+  const disabled=locked||(d==='in'?!!today:!today||!!today.end);
+  return <button key={d} type="button" className="btn" disabled={disabled}
+   style={{background:disabled?'#303c4a':d==='in'?'#63e5b0':'#ffd21f',color:disabled?'#bdc9d6':'#151b22',minHeight:54,whiteSpace:'normal',padding:8}}
+   onClick={()=>void run(()=>scan(d))}>{d==='in'?'Imbas Masuk':'Imbas Keluar'}</button>
+ })}
+ </div>
+ {!busy&&data&&!people.find(p=>p.id===staff.id)?.registered&&<span>Daftar muka dengan pemilik dahulu.</span>}
+ {today&&!today.end&&<small>Jika balik awal, tekan Imbas Keluar sebelum meninggalkan kedai.</small>}
+  {owner&&<details><summary>Urus pendaftaran muka staf</summary>
  {people.map(p=><div className="leave-line" key={p.id}><b>{p.name}</b>
  <button className="btn subtle" disabled={busy||(!p.registered&&!data?.ready)} onClick={()=>void run(async()=>{
- if(!p.registered){video.current?.parentElement?.parentElement?.scrollIntoView();await scan(p)}
+ if(!p.registered){video.current?.parentElement?.parentElement?.scrollIntoView();await scan('register',p)}
  else if(confirm('Padam ciri muka '+p.name+'? Rekod kehadiran kekal.')){await call('remove',{person:p.id});await read()}
  })}>{p.registered?'Padam ciri muka':'Daftar muka'}</button></div>)}</details>}
  <p role="status">{busy?'Sila tunggu…':message}</p>
