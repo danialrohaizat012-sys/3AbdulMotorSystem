@@ -12,7 +12,7 @@ test('owner has all main links, staff receives only permitted operational links'
  assert.ok(adminLinks(owner).some(l=>l.id==='accounting'));
  assert.ok(adminLinks(owner).some(l=>l.id==='staff'));
  const ids=adminLinks(staff).map(l=>l.id);
- assert.deepEqual(ids,['inventory','vehicles','garage','sales','leave','catalogue']);
+ assert.deepEqual(ids,['inventory','vehicles','garage','sales','attendance','leave','catalogue']);
  assert.equal(adminLinks({...staff,permissions:{...staff.permissions,accounting_view:true}}).find(l=>l.id==='accounting').href,'#accounting');
 });
 test('POS opens motor sales for authorised staff and honours legacy and explicit deep links',()=>{
@@ -39,4 +39,10 @@ test('annual leave is available without POS or accounting rights',()=>{
  assert.equal(adminLinks(basic).find(l=>l.id==='leave').href,'#leave');
  assert.equal(activeSection('#leave',basic),'leave');
  assert.equal(adminLinks({...basic,must_change_password:true}).some(l=>l.id==='leave'),false);
+});
+test('attendance is available to active staff without POS rights',()=>{
+ const user={role:'garage',enabled:true,permissions:{},must_change_password:false};
+ assert.equal(adminLinks(user).find(x=>x.id==='attendance').href,'#attendance');
+ assert.equal(activeSection('#attendance',user),'attendance');
+ assert.ok(!adminLinks({...user,enabled:false}).some(x=>x.id==='attendance'));
 });

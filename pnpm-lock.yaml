@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@vladmandic/face-api':
+        specifier: 1.7.15
+        version: 1.7.15
       '@supabase/supabase-js':
         specifier: 2.117.2
         version: 2.117.2
@@ -71,6 +74,9 @@ importers:
         version: 8.0.13(@types/node@22.19.19)(jiti@2.7.0)(terser@5.51.2)
 
 packages:
+
+  '@vladmandic/face-api@1.7.15':
+    resolution: {integrity: sha512-WDMmK3CfNLo8jylWqMoQgf4nIst3M0fzx1dnac96wv/dvMTN4DxC/Pq1DGtduDk1lktCamQ3MIDXFnvrdHTXDw==}
 
   '@alloc/quick-lru@5.3.0':
     resolution: {integrity: sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA==}
@@ -1566,6 +1572,8 @@ packages:
     resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
 snapshots:
+
+  '@vladmandic/face-api@1.7.15': {}
 
   '@alloc/quick-lru@5.3.0': {}
 

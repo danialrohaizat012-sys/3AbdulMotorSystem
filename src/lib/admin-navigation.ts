@@ -1,7 +1,7 @@
 import {can,canAccess} from './staff';
 import type {StaffProfile} from './staff';
 
-export type AdminSection='leave'|'purchases'|'transport'|'dashboard'|'inventory'|'vehicles'|'garage'|'sales'|'catalogue'|'accounting'|'staff';
+export type AdminSection='attendance'|'leave'|'purchases'|'transport'|'dashboard'|'inventory'|'vehicles'|'garage'|'sales'|'catalogue'|'accounting'|'staff';
 export function adminLinks(staff:StaffProfile){
   const owner=staff.role==='owner', pos=canAccess(staff,'pos'), seller=can(staff,'pos_sell');
   return [
@@ -12,6 +12,7 @@ export function adminLinks(staff:StaffProfile){
     {id:'garage' as const,label:'Garaj',href:'#pos?service=1',visible:pos&&seller},
     {id:'transport' as const,label:'3 Abdul Transport',href:'#transport',visible:owner},
     {id:'sales' as const,label:'Rekod jualan',href:'#pos?tab=sales',visible:pos},
+    {id:'attendance' as const,label:'Kehadiran',href:'#attendance',visible:canAccess(staff,'attendance')},
     {id:'leave' as const,label:'Cuti Staf',href:'#leave',visible:canAccess(staff,'leave')},
     {id:'catalogue' as const,label:'Katalog',href:'#catalogue',visible:true},
     {id:'accounting' as const,label:'Akaun',href:'#accounting',visible:canAccess(staff,'accounting')},
@@ -37,5 +38,5 @@ export function activeSection(hash:string,staff:StaffProfile):AdminSection|null{
     const tab=posTabForHash(hash,staff);
     return tab==='vehicles'?'vehicles':tab==='garage'||tab==='counter'?'garage':'sales';
   }
-  return (['#leave','#purchases','#transport','#dashboard','#inventory','#catalogue','#accounting','#staff'].includes(path)?path.slice(1):null) as AdminSection|null;
+  return (['#attendance','#leave','#purchases','#transport','#dashboard','#inventory','#catalogue','#accounting','#staff'].includes(path)?path.slice(1):null) as AdminSection|null;
 }

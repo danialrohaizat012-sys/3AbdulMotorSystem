@@ -6,11 +6,12 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "dev": "node copy-models.mjs && vite",
+    "build": "node copy-models.mjs && tsc --noEmit && vite build",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@vladmandic/face-api": "1.7.15",
     "@supabase/supabase-js": "2.117.2",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
