@@ -77,13 +77,14 @@ function Expense({row,opened,done,proof}:{proof?:Proof;row?:Spend;opened:boolean
  {!opened&&mode!=='Bank / QR'?<a href="#pos?tab=shift">Buka kaunter dahulu</a>:<button className="btn primary">{busy?'Menyimpan…':advance?'Rekod pendahuluan':row?'Selesaikan pendahuluan':'Simpan belanja'}</button>}
  </fieldset></form>
 }
-export function GarageDesk({owner,opened,reload}:{owner:boolean;opened:boolean;reload:()=>Promise<void>}){
- const [view,show]=useState(''),[date,pick]=useState(todayKL()),[month,monthly]=useState(false),[v,refresh]=useState(0);
+export function GarageDesk({owner,opened,reload,children}:{children:React.ReactNode;owner:boolean;opened:boolean;reload:()=>Promise<void>}){
+ const [sales,setSales]=useState<{count:number;sum:number}>();
+ const [view,show]=useState('sale'),[date,pick]=useState(todayKL()),[month,monthly]=useState(false),[v,refresh]=useState(0);
  const [rows,list]=useState<Spend[]>([]),[pending,hold]=useState<Spend[]>([]),[edit,select]=useState<Spend>();
  const [totals,report]=useState<Summary>(),[status,tell]=useState(''),[image,preview]=useState('');
  const stats=view==='report';
  useEffect(()=>{
-  if(!view)return;
+  if(view==='sale')return;
   let live=true;
   async function read(){
    tell('Memuatkan…');report(undefined);list([]);hold([]);preview('');
@@ -97,6 +98,19 @@ export function GarageDesk({owner,opened,reload}:{owner:boolean;opened:boolean;r
     if(b.error)throw b.error;
     all.push(...b.data);if(b.data.length<200)break;
    }
+   if(stats){
+    let count=0,sum=0;
+    for(let i=0;live;i+=200){
+     const result=await db.from('pos_sales').select('total').eq('sale_type','service').eq('status','completed')
+      .gte('created_at',start+'T00:00:00+08:00').lt('created_at',end.toISOString().slice(0,10)+'T00:00:00+08:00')
+      .order('id').range(i,i+199);
+     if(result.error)throw result.error;
+     count+=result.data.length;
+     sum+=result.data.reduce((n,s)=>n+Number(s.total),0);
+     if(result.data.length<200)break;
+    }
+    if(live)setSales({count,sum});
+   }
    if(stats&&owner){
     const r=await db.rpc('garage_totals',{d:date,m:month});
     if(r.error)throw r.error;
@@ -109,23 +123,32 @@ export function GarageDesk({owner,opened,reload}:{owner:boolean;opened:boolean;r
  },[view,date,month,v,owner]);
  function done(){select(undefined);refresh(n=>n+1);pick(todayKL());void reload()}
  return <section className="operation-panel">
- <PhotoInbox owner={owner} opened={opened} done={done}/>
- <div className="action-row">
- <button className={'btn '+(!view?'primary':'subtle')} onClick={()=>show('')}>Resit pembelian</button>
- <button className={'btn '+(view==='out'?'primary':'subtle')} onClick={()=>show('out')}><Camera size={16}/>Belanja garaj</button>
- <a className="btn subtle" href="#pos?tab=sales&kind=garage"><Receipt size={16}/>Sejarah servis</a>
- <a className="btn subtle" href="#pos?tab=shift"><Wallet size={16}/>Buka / tutup kaunter</a>
- {owner&&<button className={'btn '+(stats?'primary':'subtle')} onClick={()=>show('report')}><ChartColumn size={16}/>Laporan garaj</button>}
+ <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',gap:8,marginBottom:16}}>
+ {([['sale','Buka resit jualan',Receipt],['out','Beli barang',Camera],['report','Laporan',ChartColumn]] as const).map(([id,title,Icon])=>
+ <button key={id} className={'btn '+(view===id?'primary':'subtle')} style={{minHeight:54}} aria-pressed={view===id} onClick={()=>show(id)}><Icon size={18}/>{title}</button>)}
  </div>
- {view&&<>
- {!stats&&<><h3>{edit?'Pulangkan baki':'Duit keluar'}</h3><Expense key={edit?.id||v} row={edit} opened={opened} done={done}/>{edit&&<button className="btn subtle" onClick={()=>select(undefined)}>Batal</button>}</>}
- {pending.map(p=><div className="action-row" key={p.id}><b>Belum selesai · {p.mechanic} · {money(p.taken)}</b> {p.detail} · {dateText(p.created_at)}<button className="btn subtle" onClick={()=>{show('out');select(p)}}>Selesaikan</button></div>)}
+ <div hidden={view!=='sale'}>{children}</div>
+ {view!=='sale'&&<>
+ {!stats&&<>
+ <h3>{edit?'Pulangkan baki':'Beli barang guna duit kedai'}</h3>
+ {!edit&&<details className="simple-optional"><summary>Hantar gambar sahaja untuk bos rekod</summary>
+ <p>Jika sudah hantar gambar di sini, tak perlu isi borang di bawah untuk pembelian yang sama.</p>
+ <PhotoInbox owner={owner} opened={opened} done={done}/></details>}
+ {!edit&&<><h4>Atau rekod sendiri</h4><p className="form-note">Pilih Pendahuluan jika ambil duit sebelum membeli. Selepas beli, tekan Selesaikan dan isi belanja sebenar.</p></>}
+ <Expense key={edit?.id||v} row={edit} opened={opened} done={done}/>{edit&&<button className="btn subtle" onClick={()=>select(undefined)}>Batal</button>}</>}
+  {!stats&&pending.map(p=><div className="action-row" key={p.id}><b>Belum selesai · {p.mechanic} · {money(p.taken)}</b> {p.detail} · {dateText(p.created_at)}<button className="btn subtle" onClick={()=>{select(p);window.scrollTo(0,0)}}>Selesaikan</button></div>)}
  <hr/><div className="action-row">
- <label className="field">Tarikh rujukan<input type="date" value={date} onChange={e=>{if(e.target.value)pick(e.target.value)}}/></label>
- <button className="btn subtle" onClick={()=>monthly(!month)}>{month?'Lihat sehari':'Lihat sebulan'}</button>
- <button className="btn subtle" onClick={()=>refresh(n=>n+1)}>Muat semula</button></div>
+ <button className={'btn '+(!month?'primary':'subtle')} onClick={()=>monthly(false)}>Harian</button>
+ <button className={'btn '+(month?'primary':'subtle')} onClick={()=>monthly(true)}>Bulanan</button>
+ <label className="field">{month?'Bulan':'Tarikh'}<input type={month?'month':'date'} value={month?date.slice(0,7):date} onChange={e=>{if(e.target.value)pick(e.target.value+(month?'-01':''))}}/></label>
+  <button className="btn subtle" onClick={()=>refresh(n=>n+1)}>Muat semula</button></div>
  <h3>{month?date.slice(0,7):date} · {stats?'Laporan':'Belanja selesai'}</h3>
  {status&&<p role="status">{status}</p>}
+ {stats&&!status&&sales&&<div className="pos-report">
+ <div><span>Resit servis selesai</span><b>{sales.count}</b></div>
+ <div><span>Jualan servis mengikut tarikh resit</span><b>{money(sales.sum)}</b></div>
+ {!owner&&<div><span>Belanja selesai</span><b>{money(rows.reduce((n,p)=>n+(p.spent??0),0))}</b></div>}
+ </div>}
  {stats&&totals&&<><div className="pos-report">
  <div><span>Kutipan servis · {totals.jobs} servis</span><b>{money(totals.income)}</b></div>
  <div><span>Belanja garaj</span><b>{money(totals.outgoing)}</b></div>
@@ -137,6 +160,10 @@ export function GarageDesk({owner,opened,reload}:{owner:boolean;opened:boolean;r
  {!status&&!rows.length&&<p>Tiada belanja selesai.</p>}
  {rows.map(p=><div key={p.id} className="pos-product-row" style={{flexWrap:'wrap',overflowWrap:'anywhere'}}><div><b>{p.mechanic} · {p.detail}</b><small>{dateText(p.settled_at)} · {p.category} · {p.cash?'Tunai':'Bank / QR'}{p.taken!==p.spent?' · Dipulangkan '+money(p.taken-p.spent!):''}</small></div><b>{money(p.spent!)}</b>{p.photo&&owner&&<button className="btn subtle" onClick={()=>void link('garage-proof',p.photo!,300).then(preview).catch(()=>toast.error('Gagal membuka gambar'))}>Lihat resit</button>}{stats&&owner&&totals&&!!p.spent&&<Book row={p} data={totals} done={()=>refresh(n=>n+1)}/>}</div>)}
  </>}
+ <div className="action-row" style={{marginTop:16}}>
+ <a className="btn subtle" href="#pos?tab=sales&kind=garage"><Receipt size={16}/>Sejarah servis</a>
+ <a className="btn subtle" href="#pos?tab=shift"><Wallet size={16}/>Buka / tutup kaunter</a>
+ </div>
  </section>
 }
 
