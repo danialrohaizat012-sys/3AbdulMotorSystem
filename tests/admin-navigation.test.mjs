@@ -46,3 +46,10 @@ test('attendance is available to active staff without POS rights',()=>{
  assert.equal(activeSection('#attendance',user),'attendance');
  assert.ok(!adminLinks({...user,enabled:false}).some(x=>x.id==='attendance'));
 });
+test('attendance login screen does not mount the scanner before profile verification',()=>{
+ const app=readFileSync(new URL('../src/main.tsx',import.meta.url),'utf8');
+ const login=app.slice(app.indexOf('AKSES ADMIN'));
+ assert.match(login,/Kehadiran Staf/);
+ assert.doesNotMatch(login,/<Attendance\b|profile!\.id/);
+ assert.equal(app.match(/<Attendance\b/g)?.length,1);
+});
