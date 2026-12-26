@@ -1,3 +1,4 @@
+import {AttendanceReport} from './attendance-report';
 import {DivisionReport} from './division-report';
 import './owner-board.css';
 import {useEffect,useState} from 'react';
@@ -142,6 +143,7 @@ export function OwnerDashboard({name}:{name:string}){
    <section><h2><Wallet/>Kewangan kedai</h2>
    {([['Kutipan motor bulan ini',monthly?.vehicleReceipts,'transactions'],['Kutipan POS & garaj bulan ini',monthly?.posReceipts,'transactions'],['Untung kasar motor bulan ini',monthly?.grossProfit,'reports'],['Baki pelanggan',outstanding,'debts']] as const).map(([title,val,tab])=><a key={title} className="am-row" href={'#accounting?tab='+tab}><span>{title}</span><b>{typeof val==='number'?money(val):'—'}</b></a>)}</section>
   </div><div>
+   <AttendanceReport revision={revision}/>
    <section><h2>Tindakan pantas</h2><div className="am-quick">
     <a href="#pos?tab=vehicles"><Bike/>Jual motor</a><a href="#pos?service=1"><Wrench/>Garaj</a>
     <label><Camera/>{capturing?'Menyimpan…':'Ambil gambar resit'}<input className="sr-only" type="file" accept="image/*" capture="environment" disabled={capturing} onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void capture(f)}}/></label>
