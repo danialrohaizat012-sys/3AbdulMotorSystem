@@ -90,3 +90,9 @@
  .simple-admin .pos-counter{grid-template-columns:minmax(0,1fr) minmax(350px,40%)}
 }
 @media(min-width:1025px) and (max-width:1280px){.simple-admin .simple-actions{grid-template-columns:repeat(3,minmax(0,1fr))}.simple-admin .admin-workspace .bike-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.shop-category{font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:750;color:#b5bac4;padding:14px 9px 5px}
+.shop-category:first-child{padding-top:0}
+.shop-side .simple-nav{gap:3px}
+.shop-side .simple-nav>a{min-height:39px;font-size:14px;padding:8px 10px;gap:10px}
+.shop-side .simple-nav>a svg{flex:none}
+.shop-side{scrollbar-width:thin;scrollbar-color:#645c50 transparent}
