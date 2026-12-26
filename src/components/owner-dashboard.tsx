@@ -1,3 +1,4 @@
+import {DivisionReport} from './division-report';
 import './owner-board.css';
 import {useEffect,useState} from 'react';
 import {Search,TrendingUp,Camera,Bike,Package,Receipt,RefreshCw,Wallet,Wrench,Expand,Plus} from 'lucide-react';
@@ -137,6 +138,7 @@ export function OwnerDashboard({name}:{name:string}){
      <div className="am-bars" aria-label="Semua jualan tujuh hari terakhir">{points.map(({date,total})=><div key={+date} title={money(total)} aria-label={localDate.format(date)+' '+money(total)}><small>{total>=100000?(total/100000).toFixed(1)+'k':Number((total/100).toFixed(2))}</small><i style={{height:Math.max(2,total/peak*115)}}/><small>{date.toLocaleDateString('ms-MY',{weekday:'short',timeZone:'Asia/Kuala_Lumpur'})}</small></div>)}</div>
     </>}
    </section>
+   <DivisionReport key={month+revision} month={month}/>
    <section><h2><Wallet/>Kewangan kedai</h2>
    {([['Kutipan motor bulan ini',monthly?.vehicleReceipts,'transactions'],['Kutipan POS & garaj bulan ini',monthly?.posReceipts,'transactions'],['Untung kasar motor bulan ini',monthly?.grossProfit,'reports'],['Baki pelanggan',outstanding,'debts']] as const).map(([title,val,tab])=><a key={title} className="am-row" href={'#accounting?tab='+tab}><span>{title}</span><b>{typeof val==='number'?money(val):'—'}</b></a>)}</section>
   </div><div>
