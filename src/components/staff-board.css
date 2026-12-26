@@ -1,0 +1,21 @@
+.staff-board .am-tools a.gold:first-child{color:#211906}
+.staff-board .staff-period input{background:#20232b;color-scheme:dark;border-radius:12px;padding:9px;max-width:100%;min-width:0}
+.staff-board .staff-leave-card{background:linear-gradient(135deg,#173339,#141c28)}
+.staff-board .staff-leave-card strong{color:#81e4c5}
+.staff-board .staff-bars{display:flex;align-items:end;gap:4px;margin:26px 0 12px}
+.staff-bars div{flex:1;min-width:0;text-align:center}
+.staff-bars i{display:block;margin:6px auto;width:80%;border-radius:7px 7px 3px 3px}
+.staff-board .staff-bars small{font-size:clamp(10px,.78vw,13px)}
+.staff-board .am-columns .am-kpis a{padding:10px}
+.staff-board .am-row{min-width:0}
+.staff-board .am-row b{overflow-wrap:anywhere}
+@media(max-width:800px){
+.staff-board .am-columns>div:last-child{display:contents}
+.staff-board .staff-period{grid-row:2}
+.staff-board .am-columns .am-kpis{grid-row:3}
+.staff-board .am-columns .am-chart{grid-row:4}
+.staff-board .am-columns .am-kpis a{display:grid;grid-template-columns:auto 1fr;align-items:center}
+.staff-board .am-kpis small,.staff-board .am-kpis a:after{grid-column:1/-1}
+.staff-board .am-tools{width:100%}
+.staff-board .am-tools a{flex:1;justify-content:center}
+}
