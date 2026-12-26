@@ -12,7 +12,7 @@ test('owner has all main links, staff receives only permitted operational links'
  assert.ok(adminLinks(owner).some(l=>l.id==='accounting'));
  assert.ok(adminLinks(owner).some(l=>l.id==='staff'));
  const ids=adminLinks(staff).map(l=>l.id);
- assert.deepEqual(ids,['inventory','vehicles','garage','sales','attendance','leave','catalogue']);
+ assert.deepEqual(ids,['dashboard','inventory','vehicles','garage','sales','attendance','leave','catalogue']);
  assert.equal(adminLinks({...staff,permissions:{...staff.permissions,accounting_view:true}}).find(l=>l.id==='accounting').href,'#accounting');
 });
 test('POS opens motor sales for authorised staff and honours legacy and explicit deep links',()=>{
@@ -52,4 +52,11 @@ test('attendance login screen does not mount the scanner before profile verifica
  assert.match(login,/Kehadiran Staf/);
  assert.doesNotMatch(login,/<Attendance\b|profile!\.id/);
  assert.equal(app.match(/<Attendance\b/g)?.length,1);
+});
+test('staff start on their own dashboard even without POS access',()=>{
+ const basic={...staff,permissions:{},role:'garage'};
+ assert.equal(adminLinks(basic)[0].label,'Dashboard Saya');
+ assert.equal(adminLinks(basic)[0].href,'#dashboard');
+ assert.ok(!adminLinks({...basic,enabled:false}).some(x=>x.id==='dashboard'));
+ assert.equal(adminLinks(owner)[0].label,'Dashboard');
 });

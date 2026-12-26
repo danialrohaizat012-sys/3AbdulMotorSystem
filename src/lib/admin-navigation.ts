@@ -5,7 +5,7 @@ export type AdminSection='attendance'|'leave'|'purchases'|'transport'|'dashboard
 export function adminLinks(staff:StaffProfile){
   const owner=staff.role==='owner', pos=canAccess(staff,'pos'), seller=can(staff,'pos_sell');
   return [
-    {id:'dashboard' as const,label:'Dashboard',href:'#dashboard',visible:owner},
+    {id:'dashboard' as const,label:owner?'Dashboard':'Dashboard Saya',href:'#dashboard',visible:canAccess(staff,'dashboard')},
     {id:'inventory' as const,label:'Inventori',href:'#inventory',visible:canAccess(staff,'inventory')},
     {id:'purchases' as const,label:'Belian Stok',href:'#purchases',visible:owner},
     {id:'vehicles' as const,label:'Jual motor',href:'#pos?tab=vehicles',visible:pos&&seller&&can(staff,'inventory_edit')},
