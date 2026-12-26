@@ -1,9 +1,10 @@
+import {LateAlert,warningStyle,type Late} from './late-alert';
 import {useState,useEffect,useRef} from 'react';
 import {supabase} from '../lib/supabase';
 import type {StaffProfile} from '../lib/staff';
 import {todayKL} from '../lib/accounting-model';
 import './leave.css';
-type Data={ready:boolean;site?:{lat:number;lng:number};logs:{name:string;day:string;start:string;end:string|null;mine:boolean}[]};
+type Data={cutoff:number;ready:boolean;site?:{lat:number;lng:number};logs:(Late&{name:string;day:string;start:string;end:string|null;mine:boolean})[]};
 const clock=(date:string|null)=>date?new Date(date).toLocaleTimeString('en-GB',{timeZone:'Asia/Kuala_Lumpur',hour:'2-digit',minute:'2-digit'}):'Belum keluar';
 async function locate(){
  if(!navigator.geolocation)throw Error('Telefon tidak menyokong lokasi.');
@@ -53,6 +54,16 @@ export function Attendance({staff}:{staff:StaffProfile}){
  const stream=useRef<MediaStream|null>(null);
  const [current,setCurrent]=useState<Data>();
  const today=current?.logs.find(r=>r.mine&&r.day===todayKL());
+ const [reason,explain]=useState(''),[late,markLate]=useState(false);
+ useEffect(()=>{
+  if(!current)return;
+  markLate(current.cutoff<=0);
+  if(current.cutoff>0){
+   const timer=setTimeout(()=>markLate(true),current.cutoff*1000);
+   return ()=>clearTimeout(timer);
+  }
+ },[current]);
+ const mustExplain=late&&!!current&&!today;
  const locked=busy||!data?.ready||!current||!people.some(p=>p.id===staff.id&&p.registered);
  async function scan(direction:'in'|'out'|'register',person?:Person){
   if(direction==='out'){
@@ -84,9 +95,9 @@ export function Attendance({staff}:{staff:StaffProfile}){
     const turned=await sample(v,challenge.pose);
     if(!video.current)return;
     guide('Memadankan muka…');
-    const result=await call('finish',{...await locate(),ticket:challenge.ticket,front,turned:turned.vector,yaw:turned.yaw});
+    const result=await call('finish',{...await locate(),ticket:challenge.ticket,reason:reason.trim(),front,turned:turned.vector,yaw:turned.yaw});
     if(result.failed)throw Error('Muka tidak sepadan. Cuba semula atau rujuk pemilik.');
-    say(result.direction==='in'?'Masuk direkodkan.':'Keluar direkodkan.');
+    explain('');say(result.direction==='in'?'Masuk direkodkan.':'Keluar direkodkan.');
    }
    if(month!==todayKL().slice(0,7))pick(todayKL().slice(0,7));else await read();
   }finally{
@@ -97,7 +108,7 @@ export function Attendance({staff}:{staff:StaffProfile}){
  }
  async function run(task:()=>Promise<void>){
   wait(true);say('');
-  try{await task()}catch(e){say(e instanceof Error?e.message:'Gagal. Cuba lagi.')}finally{wait(false)}
+  try{await task()}catch(e){if(e instanceof Error&&e.message.includes('sebab lewat'))markLate(true);say(e instanceof Error?e.message:'Gagal. Cuba lagi.')}finally{wait(false)}
  }
  async function read(site?:Awaited<ReturnType<typeof locate>>){
   const result=await supabase!.rpc('am_attendance_view',{p_action:site?'site':'read',p:{day:month+'-01',...site}});
@@ -126,9 +137,15 @@ export function Attendance({staff}:{staff:StaffProfile}){
  <div hidden={!hint} style={{textAlign:'center'}}><h3 role="status">{hint}</h3>
  <video muted playsInline ref={video} style={{width:'100%',maxWidth:380,maxHeight:'46vh',transform:'scaleX(-1)',borderRadius:18}}/></div>
  {current&&<p><b>Hari ini</b> · {today?'Masuk '+clock(today.start)+(today.end?' · Keluar '+clock(today.end):' · Belum keluar'):'Belum masuk'}</p>}
+ <LateAlert row={today}/>
+ {mustExplain&&<div style={warningStyle}>
+ <div role="alert">⚠ Lewat · Waktu masuk 9.30 pagi sudah berlalu.</div>
+ <label className="field">Sebab lewat (wajib)
+ <textarea required rows={2} maxLength={300} disabled={busy} value={reason} onChange={e=>explain(e.target.value)} placeholder="Nyatakan sebab lewat untuk semakan pemilik" style={{width:'100%',fontSize:16}}/></label>
+ </div>}
  <div style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:10,margin:'14px 0'}}>
  {(['in','out'] as const).map(d=>{
-  const disabled=locked||(d==='in'?!!today:!today||!!today.end);
+  const disabled=locked||(d==='in'?!!today||(mustExplain&&!reason.trim()):!today||!!today.end);
   return <button key={d} type="button" className="btn" disabled={disabled}
    style={{background:disabled?'#303c4a':d==='in'?'#63e5b0':'#ffd21f',color:disabled?'#bdc9d6':'#151b22',minHeight:54,whiteSpace:'normal',padding:8}}
    onClick={()=>void run(()=>scan(d))}>{d==='in'?'Imbas Masuk':'Imbas Keluar'}</button>
@@ -148,6 +165,6 @@ export function Attendance({staff}:{staff:StaffProfile}){
  <div className="action-row"><input aria-label="Bulan" type="month" value={month} disabled={busy} onChange={e=>{if(e.target.value)pick(e.target.value)}}/>
  <button className="btn subtle" disabled={busy} onClick={()=>void run(()=>read())}>Muat semula</button></div>
  {data&&!data.logs.length&&<p>Tiada rekod bulan ini.</p>}
- {data?.logs.map((r,i)=><div key={i} className="leave-line"><b>{r.name}</b><span>{r.day}</span><span>Masuk {clock(r.start)} · {r.end?'Keluar ':''}{clock(r.end)}</span></div>)}
+ {data?.logs.map((r,i)=><div key={i} className="leave-line"><b>{r.name}</b><span>{r.day}</span><span>Masuk {clock(r.start)} · {r.end?'Keluar ':''}{clock(r.end)}</span><LateAlert row={r}/></div>)}
  </section></main>
 }

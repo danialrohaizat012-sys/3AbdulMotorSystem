@@ -1,3 +1,4 @@
+import {LateAlert,type Late} from './late-alert';
 import {useEffect,useState} from 'react';
 import {CalendarDays,Clock,ScanFace,RefreshCw} from 'lucide-react';
 import {todayKL} from '../lib/accounting-model';
@@ -5,7 +6,7 @@ import {supabase} from '../lib/supabase';
 import type {StaffProfile} from '../lib/staff';
 import './owner-board.css';
 
-type Log={mine:boolean;day:string;start:string;end:string|null};
+type Log=Late&{mine:boolean;day:string;start:string;end:string|null};
 type Leave={people:{id:string;joined:string|null;quota:number;used:number}[];requests:{id:string;person:string;starts:string;ends:string;state:'approved'|'pending'|'cancelled'|'rejected'}[]};
 const labels={approved:'Diluluskan',pending:'Menunggu',cancelled:'Dibatalkan',rejected:'Ditolak'};
 const fmt=(d:string)=>d.split('-').reverse().join('/');
@@ -36,6 +37,7 @@ export function StaffDashboard({staff}:{staff:StaffProfile}){
  },[month,revision]);
  const person=leave?.people.find(p=>p.id===staff.id);
  const requests=leave?.requests.filter(r=>r.person===staff.id)??[];
+ const lateCount=logs?.filter(r=>r.late>0).length||0;
  const complete=logs?.filter(r=>r.end)??[];
  const elapsed=complete.reduce((n,r)=>n+Date.parse(r.end!)-Date.parse(r.start),0);
  const entry=logs?.find(r=>r.day===today);
@@ -49,11 +51,13 @@ export function StaffDashboard({staff}:{staff:StaffProfile}){
  <button aria-pressed={month===today.slice(0,7)} onClick={()=>{if(month!==today.slice(0,7))setLogs(undefined);pick('')}}>Bulan ini</button></div>
  {!logs?<p>{logs===null?'Rekod gagal dimuatkan. Cuba muat semula.':'Memuatkan…'}</p>:<>
  {month===today.slice(0,7)&&<p>Hari ini · {entry?'Masuk '+clock(entry.start)+(entry.end?' · Keluar '+clock(entry.end):' · Belum keluar'):'Belum ada rekod masuk'}</p>}
+ <LateAlert row={entry}/>
+ <div className="am-row"><span>Lewat bulan dipilih</span><b style={{color:lateCount?'#ff9292':undefined}}>{lateCount} kali</b></div>
  <div className="am-row"><span>Hari hadir</span><b>{logs.length} hari</b></div>
  <div className="am-row"><span>Tempoh kehadiran</span><b>{duration(elapsed)}</b></div>
  <small>Rekod lengkap sahaja, termasuk waktu rehat.</small>
  <p>{logs.length-complete.length} rekod tanpa waktu keluar</p>
- {logs.map(r=><div className="am-row" style={{flexWrap:'wrap'}} key={r.day}><span>{fmt(r.day)}</span><b>{clock(r.start)} – {r.end?clock(r.end):'Belum keluar'}</b></div>)}
+ {logs.map(r=><div className="am-row" style={{flexWrap:'wrap'}} key={r.day}><span>{fmt(r.day)}</span><b>{clock(r.start)} – {r.end?clock(r.end):'Belum keluar'}</b><LateAlert row={r}/></div>)}
  </>}</section></div>
  <div><section><h2><CalendarDays/>Cuti tahunan semasa<a href="#leave">Mohon cuti →</a></h2>
  {!leave?<p>{leave===null?'Cuti gagal dimuatkan. Cuba muat semula.':'Memuatkan…'}</p>:<>

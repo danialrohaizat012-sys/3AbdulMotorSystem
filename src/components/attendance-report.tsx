@@ -1,9 +1,10 @@
+import {LateAlert,warningStyle,type Late} from './late-alert';
 import {useState,useEffect} from 'react';
 import {CalendarDays} from 'lucide-react';
 import {supabase} from '../lib/supabase';
 import {todayKL} from '../lib/accounting-model';
 
-type Day={date:string;start:string;end:string|null;minutes:number|null};
+type Day=Late&{date:string;start:string;end:string|null;minutes:number|null};
 type Person={id:string;name:string;active:boolean;days:Day[]};
 const time=(d:Day)=>d.start+' – '+(d.end||'Belum keluar');
 export function AttendanceReport({revision}:{revision:number}){
@@ -35,13 +36,15 @@ export function AttendanceReport({revision}:{revision:number}){
  <button onClick={()=>{pick('');toggle(false)}}>Hari ini</button></div>
  {failed?<p role="alert">Laporan gagal dimuatkan. Cuba muat semula dashboard.</p>:!people?<p>Memuatkan…</p>:<>
  <p>{monthly?people.filter(p=>p.days.length).length+' staf hadir · '+records.length+' rekod':records.length+' hadir · '+(people.length-records.length)+' tiada rekod'} · {open} belum keluar</p>
+ {records.some(d=>d.late>0)&&<div style={warningStyle}>⚠ Lewat · {records.filter(d=>d.late>0).length} {monthly?'kali':'staf'}</div>}
  {people.map(p=>{
+ const count=p.days.filter(d=>d.late>0).length;
  const minutes=p.days.reduce((n,d)=>n+(d.minutes??0),0);
  const missing=p.days.filter(d=>!d.end).length;
  const label=p.name+(p.active?'':' (tidak aktif)');
- if(!monthly||!p.days.length)return <div key={p.id} className="am-row" style={{flexWrap:'wrap'}}><span>{label}</span><b style={{color:!p.days.length?'#bfc5cf':missing?'#ffcf79':'#88dec1'}}>{p.days.length?time(p.days[0]):'Tiada rekod'}</b></div>;
- return <details key={p.id}><summary className="am-row" style={{cursor:'pointer',flexWrap:'wrap'}}><span>▸ {label}<small>{missing?missing+' belum keluar':'Lengkap'}</small></span><b>{p.days.length} hari · {Math.floor(minutes/60)}j {minutes%60}m</b></summary>
- {p.days.map(d=><div className="am-row" key={d.date}><span>{d.date}</span><span>{time(d)}</span></div>)}</details>
+ if(!monthly||!p.days.length)return <div key={p.id} className="am-row" style={{flexWrap:'wrap'}}><span>{label}</span><b style={{color:!p.days.length?'#bfc5cf':missing?'#ffcf79':'#88dec1'}}>{p.days.length?time(p.days[0]):'Tiada rekod'}</b><LateAlert row={p.days[0]}/></div>;
+ return <details key={p.id}><summary className="am-row" style={{cursor:'pointer',flexWrap:'wrap'}}><span>▸ {label}{count>0&&<small style={{color:'#ff9292'}}>⚠ Lewat {count} kali</small>}<small>{missing?missing+' belum keluar':'Lengkap'}</small></span><b>{p.days.length} hari · {Math.floor(minutes/60)}j {minutes%60}m</b></summary>
+ {p.days.map(d=><div className="am-row" style={{flexWrap:'wrap'}} key={d.date}><span>{d.date}</span><span>{time(d)}</span><LateAlert row={d}/></div>)}</details>
  })}
  <small>{monthly?'Tekan nama untuk butiran. Tempoh hanya dikira bagi rekod masuk dan keluar lengkap, termasuk waktu rehat.':'Waktu Malaysia · Masuk – Keluar. Tiada rekod tidak semestinya ponteng.'}</small>
  </>}</section>
