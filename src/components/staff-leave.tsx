@@ -1,3 +1,4 @@
+import {StaffEditor} from './staff-access';
 import {useEffect,useState,useRef} from 'react';
 import {CalendarDays} from 'lucide-react';
 import {supabase} from '../lib/supabase';
@@ -15,19 +16,27 @@ type Data={
 const fmt=(s:string)=>s.split('-').reverse().join('/');
 export function StaffLeave({staff}:{staff:StaffProfile}){
  const boss=staff.role==='owner';
+ const [adding,add]=useState(false);
+ async function created(id:string,date:string){
+  add(false);
+  await act('read');
+  if(!id){tell('Akaun telah dibuat. Isi tarikh mula kerja pada baris staf.');return}
+  await act('join',{person:id,start:date},true);
+ }
  const [data,set]=useState<Data>(),[busy,wait]=useState(false),[message,tell]=useState('');
  const [who,choose]=useState(staff.id),[a,start]=useState(''),[b,end]=useState(''),[reason,note]=useState('');
  const [filter,show]=useState(''),seq=useRef(0);
- async function act(action:string,payload:Record<string,string>={}){
+ async function act(action:string,payload:Record<string,string>={},createdNow=false){
   const i=++seq.current;wait(true);tell('');
   try{
    const {data,error}=await supabase!.rpc('staff_leave',{p_action:action,p_data:payload});
    if(error)throw Error(error.message);
    if(i!==seq.current)return;
    set(data);
+   if(createdNow){tell('Akaun dan tarikh mula kerja disimpan. Staf perlu menukar kata laluan pada log masuk pertama.');return}
    if(action==='request'){start('');end('');note('');show('')}
    if(action!=='read')tell(action==='request'?'Permohonan dihantar untuk kelulusan.':'Rekod dikemas kini.');
-  }catch(e){if(i===seq.current)tell(e instanceof Error?e.message:'Gagal memuatkan rekod.')}
+  }catch(e){if(i===seq.current)tell(createdNow?'Akaun sudah dibuat. Muat semula dan semak tarikh mula kerja pada baris staf.':e instanceof Error?e.message:'Gagal memuatkan rekod.')}
   finally{if(i===seq.current)wait(false)}
  }
  useEffect(()=>{void act('read');return ()=>{seq.current++}},[]);
@@ -35,15 +44,16 @@ export function StaffLeave({staff}:{staff:StaffProfile}){
  const requests=data?.requests.filter(r=>!filter||r.state===filter)||[];
  const preview=a&&b&&a<=b?Array.from({length:Math.min(366,1+(Date.parse(b)-Date.parse(a))/86400000)},(_,i)=>new Date(Date.parse(a)+86400000*i)).filter(d=>d.getUTCDay()!==5&&!data?.holidays.some(h=>h.day===d.toISOString().slice(0,10))).length:0;
  return <main className="transport-page leave-page">
- <div className="action-row"><h1><CalendarDays/>Cuti tahunan</h1><button className="btn subtle" disabled={busy} onClick={()=>act('read')}>Muat semula</button></div>
+ {boss&&adding&&<StaffEditor initial={null} withStart onClose={()=>add(false)} onSaved={created}/>}
+ <div className="action-row"><h1><CalendarDays/>Cuti tahunan</h1>{boss&&<button className="btn primary" disabled={busy} onClick={()=>add(true)}>+ Tambah Staf</button>}<button className="btn subtle" disabled={busy} onClick={()=>act('read')}>Muat semula</button></div>
  <p>Kurang 2 tahun · 8 hari　 2 hingga bawah 5 tahun · 12 hari　 5 tahun ke atas · 16 hari</p>
  <div role="status" className="leave-msg">{busy?'Memuatkan…':message}</div>
  {data&&<>
  <section><h2>{boss?'Baki cuti semua staf':'Baki cuti saya'}</h2>
- <p className="muted">Mengikut ulang tahun kerja. Kelayakan pertama selepas 12 bulan. Hanya cuti diluluskan ditolak.</p>
+ <p className="muted">Mengikut ulang tahun kerja. Cuti boleh dipohon sejak tarikh mula kerja. Hanya cuti diluluskan ditolak.</p>
  {data.people.map(p=><div className="leave-line" key={p.id}>
  <div><b>{p.name}</b><small>{p.joined?'Mula kerja '+fmt(p.joined):'Tarikh mula kerja belum diisi'}</small></div>
- {p.joined&&<div><b style={{color:'#8ce8c8'}}>{p.quota?'Baki '+(p.quota-p.used)+' / '+p.quota+' hari':'Belum cukup 12 bulan'}</b><small>{fmt(p.first)} – {fmt(p.last)} · {p.used} hari diluluskan</small></div>}
+ {p.joined&&<div><b style={{color:'#8ce8c8'}}>{p.quota?'Baki '+(p.quota-p.used)+' / '+p.quota+' hari':'Semak tarikh mula kerja'}</b><small>{fmt(p.first)} – {fmt(p.last)} · {p.used} hari diluluskan</small></div>}
  {boss&&<form className="action-row" onSubmit={e=>{e.preventDefault();const value=String(new FormData(e.currentTarget).get('joined'));if(confirm('Tarikh mula kerja '+p.name+' pada '+fmt(value)+'?'))void act('join',{person:p.id,start:value})}}>
  <input name="joined" type="date" aria-label={'Mula kerja '+p.name} max={todayKL()} required defaultValue={p.joined||''}/><button className="btn subtle" disabled={busy}>Simpan</button></form>}
  </div>)}
